@@ -1,0 +1,6 @@
+# ข้อมูลแชทส่วนตัว — ห้าม commit
+notes.db
+private_uploads/
+.secret_key
+__pycache__/
+*.pyc

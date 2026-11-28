@@ -20,6 +20,9 @@ DB_PATH = os.path.join(APP_DIR, "energy.db")
 
 app = Flask(__name__)
 
+import secret_chat  # noqa: E402
+secret_chat.init_app(app)
+
 # --------------------------------------------------------------------------
 # ฐานข้อมูลอาหาร (ค่าโดยประมาณ ต่อ 1 หน่วยเสิร์ฟ)
 # หมวด, ชื่อ, หน่วย, kcal, โปรตีน(ก.), คาร์บ(ก.), ไขมัน(ก.)
@@ -857,6 +860,7 @@ function updatePreview() {
 
 updatePreview();
 </script>
+{{ cw_snippet }}
 </body>
 </html>
 """
