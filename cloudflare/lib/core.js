@@ -7,6 +7,8 @@ const MAX_TEXT = 4000;
 const MAX_IMAGE = 1_500_000; // D1 เก็บได้ไม่เกิน ~2MB ต่อแถว
 const PUSH_GAP = 8;          // วินาที: กันแจ้งเตือนรัว
 const enc = new TextEncoder();
+export const REACTIONS = ["👍", "❤️", "😂", "😢", "😮"];
+export const STICKERS = ["hi", "love", "ok", "haha", "cry", "sleepy", "hungry", "sorry", "miss", "night", "angry", "yay"];
 
 // ---------------------------------------------------------------- helpers
 export function json(obj, status = 200, headers = {}) {
@@ -66,6 +68,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS fails (k TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, since REAL NOT NULL DEFAULT 0, until REAL NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS active (dev TEXT PRIMARY KEY, at REAL NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS react (msg_id INTEGER NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL,
+     at REAL NOT NULL, PRIMARY KEY (msg_id, name))`,
+  `CREATE INDEX IF NOT EXISTS react_at ON react (at)`,
 ];
 export async function ensureSchema(db) {
   if (schemaReady) return;
@@ -337,12 +342,18 @@ export async function handleApi(ctx) {
       ? (await db.prepare("SELECT id FROM msg WHERE deleted=1 AND deleted_at>?").bind(since).all()).results.map((r) => r.id)
       : [];
     const peer = await db.prepare("SELECT MAX(last_read) AS r, MAX(last_seen) AS s FROM peer WHERE name<>?").bind(me).first();
+    // reaction: โหลดครั้งแรกส่งทั้งหมดของรายการที่แสดง, ครั้งต่อไปส่งเฉพาะที่เปลี่ยน (emoji "" = เอาออก)
+    const reacts = since
+      ? (await db.prepare("SELECT msg_id, name, emoji FROM react WHERE at > ?").bind(since).all()).results
+      : (await db.prepare("SELECT msg_id, name, emoji FROM react WHERE emoji <> '' AND msg_id >= ?")
+          .bind(rows.length ? rows[0].id : 0).all()).results;
     // อีกฝ่ายเปิดหน้าบันทึกอยู่บนจอล่าสุดเมื่อไร (ใช้แสดงออนไลน์ / ออกไปล่าสุด)
     const act = await db.prepare(
       "SELECT MAX(a.at) AS at FROM active a JOIN dev d ON d.id = a.dev WHERE d.name <> '' AND d.name <> ?").bind(me).first();
     return json({
       ok: true, me, now: t, del_ids: del, peer_read: (peer && peer.r) || 0, peer_seen: (peer && peer.s) || 0,
       peer_active: (act && act.at) || 0,
+      reacts: reacts.map((x) => ({ id: x.msg_id, by: x.name, e: x.emoji })),
       msgs: rows.map((r) => ({
         id: r.id, sender: r.sender, mine: r.sender === me, kind: r.kind, body: r.body, t: r.created,
         img: r.img ? "/api/img/" + r.img : null,
@@ -356,11 +367,13 @@ export async function handleApi(ctx) {
 
   if (path === "send" && POST) {
     const b = await body(req);
-    const text = String(b.text || "").trim().slice(0, MAX_TEXT);
+    const sticker = b.sticker ? String(b.sticker) : "";
+    if (sticker && !STICKERS.includes(sticker)) return json({ ok: false }, 400);
+    const text = sticker || String(b.text || "").trim().slice(0, MAX_TEXT);
     if (!me || !text) return json({ ok: false }, 400);
     const replyTo = await validReply(db, b.reply_to);
-    const r = await db.prepare("INSERT INTO msg (sender, kind, body, created, reply_to) VALUES (?, 'text', ?, ?, ?)")
-      .bind(me, text, now(), replyTo).run();
+    const r = await db.prepare("INSERT INTO msg (sender, kind, body, created, reply_to) VALUES (?, ?, ?, ?, ?)")
+      .bind(me, sticker ? "sticker" : "text", text, now(), replyTo).run();
     ctx.waitUntil(notifyOthers(env, me, url.origin));
     return json({ ok: true, id: r.meta.last_row_id });
   }
@@ -381,6 +394,17 @@ export async function handleApi(ctx) {
         .bind(me, caption, id, now(), await validReply(db, form.get("reply_to"))),
     ]);
     ctx.waitUntil(notifyOthers(env, me, url.origin));
+    return json({ ok: true });
+  }
+
+  if (path === "react" && POST) {
+    const b = await body(req);
+    const id = parseInt(b.id, 10);
+    const e = String(b.e || "");
+    if (!me || !id || (e && !REACTIONS.includes(e))) return json({ ok: false }, 400);
+    const exists = await db.prepare("SELECT 1 FROM msg WHERE id=? AND deleted=0").bind(id).first();
+    if (!exists) return json({ ok: false }, 404);
+    await db.prepare("INSERT OR REPLACE INTO react (msg_id, name, emoji, at) VALUES (?, ?, ?, ?)").bind(id, me, e, now()).run();
     return json({ ok: true });
   }
 

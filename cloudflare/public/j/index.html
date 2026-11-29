@@ -22,6 +22,17 @@
   @media (hover:none){.del,.rep{opacity:.55}}
   .quote{display:block;width:100%;text-align:left;border-left:3px solid #10b981;background:#f8fafc;border-radius:6px;padding:3px 8px;margin-bottom:4px}
   .row.flash{background:#fef9c3;transition:background .3s}
+  .rx{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+  .rx:empty{display:none}
+  .rx-chip{font-size:12px;border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:0 7px;line-height:22px}
+  .rx-chip.me{background:#ecfdf5;border-color:#6ee7b7}
+  #rxPick{position:fixed;z-index:60;background:#fff;border:1px solid #e2e8f0;border-radius:999px;box-shadow:0 8px 24px rgba(15,23,42,.18);padding:4px 6px;gap:2px}
+  #rxPick button{font-size:22px;width:40px;height:40px;border-radius:50%;line-height:40px}
+  #rxPick button:hover,#rxPick button.on{background:#ecfdf5}
+  .stk{width:112px;height:112px;display:block}
+  #stkPanel button{border-radius:12px;padding:4px}
+  #stkPanel button:hover{background:#f1f5f9}
+  #stkPanel img{width:100%;height:auto;display:block}
   .body-text{white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
@@ -64,7 +75,9 @@
       </div>
       <button type="button" id="replyX" class="shrink-0 text-slate-400 hover:text-slate-600 text-lg leading-none" title="ยกเลิกการตอบกลับ">×</button>
     </div>
+    <div id="stkPanel" class="hidden grid grid-cols-4 sm:grid-cols-6 gap-1 mb-2 max-h-56 overflow-y-auto"></div>
     <form id="form" class="flex items-end gap-2">
+      <button type="button" id="stkBtn" class="shrink-0 px-3 py-2 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 text-sm" title="สติกเกอร์" aria-label="สติกเกอร์">🙂</button>
       <label class="shrink-0 cursor-pointer px-3 py-2 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 text-sm" title="แนบรูป">
         📎<input id="file" type="file" accept="image/*" class="hidden">
       </label>
@@ -86,6 +99,7 @@
 </div>
 
 <!-- ดูรูปใหญ่ -->
+<div id="rxPick" class="hidden" role="menu"></div>
 <div id="lb" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/90 p-4">
   <img id="lbImg" class="max-w-full max-h-full rounded-lg" alt="">
 </div>
@@ -194,14 +208,23 @@ function addMsg(m){
     im.onload=function(){ if(S.stick) toBottom(); };
     wrap.appendChild(im); wrap.appendChild(cap); body.appendChild(wrap);
     if(m.body) body.appendChild(el('div','body-text mt-1',m.body));
+  } else if(m.kind==='sticker'){
+    var st=el('img','stk'); st.src='/stickers/'+encodeURIComponent(m.body)+'.svg'; st.alt=STK_LABEL[m.body]||'สติกเกอร์';
+    st.onload=function(){ if(S.stick) toBottom(); };
+    body.appendChild(st);
   } else {
     body.appendChild(el('div','body-text',m.body));
   }
+  var rxBox=el('div','rx'); rxBox.dataset.id=m.id; body.appendChild(rxBox);
   if(m.mine){
     var rc=el('div','rc text-[11px] text-slate-400 mt-0.5 hidden'); body.appendChild(rc);
     S.lastMine=Math.max(S.lastMine,m.id);
   }
   row.appendChild(body);
+  var rb=el('button','rep shrink-0 ml-2 text-slate-400 hover:text-emerald-600 text-sm leading-none','☺');
+  rb.title='รีแอคชัน'; rb.setAttribute('aria-label','รีแอคชัน');
+  rb.onclick=function(ev){ ev.stopPropagation(); openPick(m.id, rb); };
+  row.appendChild(rb);
   var rp=el('button','rep shrink-0 ml-2 text-slate-400 hover:text-emerald-600 text-sm leading-none','↩');
   rp.title='ตอบกลับ'; rp.setAttribute('aria-label','ตอบกลับ');
   rp.onclick=function(){ setReply(m); };
@@ -214,8 +237,67 @@ function addMsg(m){
   }
   list.appendChild(row);
 }
+/* ---------- รีแอคชัน + สติกเกอร์ ---------- */
+var REACTIONS=['👍','❤️','😂','😢','😮'];
+var STK_LABEL={hi:'สวัสดี',love:'รักนะ',ok:'โอเค',haha:'555',cry:'ฮือ…',sleepy:'ง่วง',hungry:'หิวแล้ว',sorry:'ขอโทษนะ',miss:'คิดถึง',night:'ฝันดีนะ',angry:'งอน',yay:'เย้!'};
+S.rx={};
+function applyReacts(list){
+  var touched={};
+  list.forEach(function(r){ var o=S.rx[r.id]||(S.rx[r.id]={}); if(r.e) o[r.by]=r.e; else delete o[r.by]; touched[r.id]=1; });
+  Object.keys(touched).forEach(renderRx);
+}
+function renderRx(id){
+  var box=list.querySelector('.rx[data-id="'+id+'"]'); if(!box) return;
+  box.textContent='';
+  var o=S.rx[id]||{}, groups={};
+  Object.keys(o).forEach(function(who){ var e=o[who]; (groups[e]=groups[e]||[]).push(who); });
+  REACTIONS.forEach(function(e){
+    var g=groups[e]; if(!g) return;
+    var c=el('button','rx-chip'+(g.indexOf(ME)>=0?' me':''), e+(g.length>1?' '+g.length:''));
+    c.type='button'; c.title=g.join(', ');
+    c.onclick=function(){ react(+id, e); };
+    box.appendChild(c);
+  });
+}
+function react(id, e){
+  var o=S.rx[id]||(S.rx[id]={}), send=(o[ME]===e)?'':e;
+  if(send) o[ME]=send; else delete o[ME];
+  renderRx(id); closePick();
+  postJSON('/api/react',{id:id, e:send}).catch(function(){ toast('ส่งรีแอคชันไม่สำเร็จ'); });
+}
+var pick=$('rxPick'), pickFor=0;
+REACTIONS.forEach(function(e){
+  var b=el('button',null,e); b.type='button'; b.setAttribute('aria-label',e);
+  b.onclick=function(ev){ ev.stopPropagation(); react(pickFor, e); };
+  pick.appendChild(b);
+});
+function openPick(id, anchor){
+  pickFor=id; var mine=(S.rx[id]||{})[ME];
+  [].forEach.call(pick.children,function(b){ b.classList.toggle('on', b.textContent===mine); });
+  show(pick);
+  var r=anchor.getBoundingClientRect(), w=pick.offsetWidth, h=pick.offsetHeight;
+  var top=r.top-h-6; if(top<8) top=r.bottom+6;
+  pick.style.top=top+'px'; pick.style.left=Math.max(8, Math.min(window.innerWidth-w-8, r.right-w))+'px';
+}
+function closePick(){ hide(pick); }
+document.addEventListener('click',function(e){ if(!pick.contains(e.target)) closePick(); });
+scroller.addEventListener('scroll',closePick,{passive:true});
+var stkPanel=$('stkPanel');
+Object.keys(STK_LABEL).forEach(function(id){
+  var b=el('button'); b.type='button'; b.title=STK_LABEL[id];
+  var im=el('img'); im.src='/stickers/'+id+'.svg'; im.alt=STK_LABEL[id]; im.loading='lazy';
+  b.appendChild(im); b.onclick=function(){ sendSticker(id); }; stkPanel.appendChild(b);
+});
+$('stkBtn').onclick=function(){ stkPanel.classList.toggle('hidden'); if(!stkPanel.classList.contains('hidden')) toBottom(); };
+function sendSticker(id){
+  if(!ME) return askName();
+  var rt=replyTo; clearReply(); stkPanel.classList.add('hidden');
+  postJSON('/api/send',{sticker:id, reply_to:rt}).then(function(){ S.loaded=false; poll(true); })
+    .catch(function(){ toast('ส่งสติกเกอร์ไม่สำเร็จ'); });
+}
 function snippet(r){
   if(r.deleted) return 'รายการนี้ถูกลบแล้ว';
+  if(r.kind==='sticker') return '🍡 สติกเกอร์ '+(STK_LABEL[r.body]||'');
   if(r.kind==='image') return '📷 รูปอาหาร'+(r.body?' · '+r.body:'');
   return (r.body||'').replace(/\s+/g,' ');
 }
@@ -267,6 +349,7 @@ function poll(now){
     var gotOther=false;
     d.msgs.forEach(function(m){ if(m.id>S.last){ addMsg(m); S.last=m.id; if(!m.mine) gotOther=true; } });
     d.del_ids.forEach(removeMsg);
+    applyReacts(d.reacts||[]);
     S.since=d.now; S.peerRead=d.peer_read;
     $('empty').classList.toggle('hidden', list.children.length>0);
     updateReceipt();

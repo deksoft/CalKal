@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<title>คิดถึง</title>
+<ellipse cx="120" cy="214" rx="74" ry="10" fill="#000" opacity=".08"/>
+
+<path d="M120 50 C180 50 210 98 208 146 C206 194 170 212 120 212 C70 212 34 194 32 146 C30 98 60 50 120 50 Z" fill="#FFEFF2" stroke="#4A3B33" stroke-width="6" stroke-linejoin="round"/>
+<path d="M78 82 Q94 66 116 64" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".9"/>
+<ellipse cx="72" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="1"/><ellipse cx="168" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="1"/>
+<path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M83 124 Q92 133 101 124"/><path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M139 124 Q148 133 157 124"/>
+<path stroke="#4A3B33" stroke-width="5" stroke-linecap="round" fill="none" d="M106 150 Q113 158 120 150 Q127 158 134 150"/>
+<ellipse cx="52" cy="160" rx="13" ry="18" transform="rotate(-50 52 160)" fill="#FFF6EC" stroke="#4A3B33" stroke-width="5"/><ellipse cx="188" cy="160" rx="13" ry="18" transform="rotate(50 188 160)" fill="#FFF6EC" stroke="#4A3B33" stroke-width="5"/><path transform="translate(120 22) scale(0.75)" fill="#FF5C7A" stroke="#4A3B33" stroke-width="4.0" d="M0 6 C-6 -4 -18 -2 -18 8 C-18 18 -6 24 0 32 C6 24 18 18 18 8 C18 -2 6 -4 0 6 Z"/>
+<rect x="56" y="196" width="128" height="36" rx="18" fill="#FF5C7A"/><text x="120" y="221" text-anchor="middle" font-size="21" font-weight="700" fill="#fff" font-family="'Noto Sans Thai','Sukhumvit Set','Thonburi','Leelawadee UI',sans-serif">คิดถึง</text>
+</svg>
