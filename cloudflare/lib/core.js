@@ -180,14 +180,21 @@ async function notifyOthers(env, sender) {
   if (last && t - Number(last.v) < PUSH_GAP) return;
   await db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)").bind("push:" + sender, String(t)).run();
   const subs = (await db.prepare("SELECT endpoint, sub FROM push_sub WHERE sender<>?").bind(sender).all()).results;
-  if (!subs.length) return;
+  await sendPush(env, subs, false);
+}
+
+// ส่งแจ้งเตือนไปยังรายการ subscription; คืน status code ของแต่ละเครื่อง (0 = ส่งไม่ได้)
+async function sendPush(env, subs, test) {
+  const db = env.DB;
+  if (!subs.length) return [];
   const vapid = await vapidKeys(db);
   const payload = JSON.stringify({
     title: env.PUSH_TITLE || "CalKal",
     body: env.PUSH_BODY || "ถึงเวลาบันทึกกิจกรรมแล้ว ⌚",
+    test,
   });
   const contact = env.PUSH_CONTACT || "mailto:push@calkal.invalid";
-  await Promise.all(subs.map(async (s) => {
+  return Promise.all(subs.map(async (s) => {
     try {
       const sub = JSON.parse(s.sub);
       const body = await encryptPush(sub, payload);
@@ -202,7 +209,8 @@ async function notifyOthers(env, sender) {
       if (res.status === 404 || res.status === 410) {
         await db.prepare("DELETE FROM push_sub WHERE endpoint=?").bind(s.endpoint).run();
       }
-    } catch (e) { /* ข้ามเครื่องที่ส่งไม่ได้ */ }
+      return res.status;
+    } catch (e) { return 0; }
   }));
 }
 
@@ -354,6 +362,11 @@ export async function handleApi(ctx) {
     await db.prepare("INSERT OR REPLACE INTO push_sub (endpoint, dev, sender, sub, created) VALUES (?, ?, ?, ?, ?)")
       .bind(clean.endpoint, a.dev, me, JSON.stringify(clean), now()).run();
     return json({ ok: true });
+  }
+  if (path === "push/test" && POST) {
+    const subs = (await db.prepare("SELECT endpoint, sub FROM push_sub WHERE dev=?").bind(a.dev).all()).results;
+    const codes = await sendPush(env, subs, true);
+    return json({ ok: codes.some((c) => c >= 200 && c < 300), codes });
   }
   if (path === "push/unsub" && POST) {
     const endpoint = String((await body(req)).endpoint || "");

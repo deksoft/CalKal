@@ -292,6 +292,12 @@ function toast(t){ var s=$('upSt'); s.textContent=t; s.classList.remove('hidden'
 function paintBell(on){ bell.textContent=on?'🔔':'🔕'; bell.title=on?'แจ้งเตือน: เปิด (แตะเพื่อปิด)':'แจ้งเตือน: ปิด (แตะเพื่อเปิด)'; }
 function b64key(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='=';
   var r=atob(s), a=new Uint8Array(r.length); for(var i=0;i<r.length;i++) a[i]=r.charCodeAt(i); return a; }
+function testPush(){
+  return api('/api/push/test',{method:'POST'}).then(function(d){
+    if(d.ok) toast('ส่งแจ้งเตือนทดสอบแล้ว ถ้าไม่เด้งภายในไม่กี่วินาที ให้เช็กว่าเครื่องอนุญาตการแจ้งเตือนของ CalKal');
+    else toast('ส่งแจ้งเตือนทดสอบไม่สำเร็จ (รหัส '+((d.codes||[]).join(',')||'ไม่มีเครื่องที่ลงทะเบียน')+')');
+  }).catch(function(){ toast('ส่งแจ้งเตือนทดสอบไม่สำเร็จ'); });
+}
 var pushable = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -323,7 +329,7 @@ bell.onclick=function(){
         if(!d.enabled){ toast('เซิร์ฟเวอร์ยังไม่ได้เปิดระบบแจ้งเตือน'); return; }
         return swReg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64key(d.key)}).then(function(s){
           return postJSON('/api/push/sub',{sub:s.toJSON()});
-        }).then(function(){ paintBell(true); toast('เปิดแจ้งเตือนแล้ว: จะขึ้นว่า "ถึงเวลาบันทึกกิจกรรม" เมื่อมีบันทึกใหม่'); });
+        }).then(function(){ paintBell(true); toast('เปิดแจ้งเตือนแล้ว กำลังส่งแจ้งเตือนทดสอบ…'); return testPush(); });
       });
     });
   }).catch(function(e){ if(e&&e.message!=='locked') toast('เปิดแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง'); });

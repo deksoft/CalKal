@@ -1,4 +1,4 @@
-const CACHE = 'ck-static-v1';
+const CACHE = 'ck-static-v2';
 const ASSETS = ['/static/app.css', '/static/icon-192.png', '/static/badge-96.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -22,7 +22,7 @@ self.addEventListener('push', e => {
     const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     cs.forEach(c => c.postMessage({ t: 'ping' }));
     const watching = cs.some(c => c.visibilityState === 'visible' && new URL(c.url).pathname.startsWith('/j'));
-    if (watching && !APPLE) return;
+    if (watching && !APPLE && !d.test) return;
     await self.registration.showNotification(d.title || 'CalKal', {
       body: d.body || 'ถึงเวลาบันทึกกิจกรรมแล้ว', icon: '/static/icon-192.png', badge: '/static/badge-96.png',
       tag: 'ck-remind', renotify: true
