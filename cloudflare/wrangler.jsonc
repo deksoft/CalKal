@@ -1,5 +1,5 @@
 {
-  // Cloudflare Worker config — ฐานข้อมูล D1 "calkal-db" จะถูกสร้างให้อัตโนมัติตอน deploy ครั้งแรก
+  // Cloudflare Worker config (ฐานข้อมูล D1 ชื่อ "calkal" ในบัญชีของคุณ)
   "name": "calkal",
   "main": "src/worker.js",
   "compatibility_date": "2025-07-18",
@@ -9,6 +9,14 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*", "/j", "/j/*"]
   },
-  "d1_databases": [{ "binding": "DB", "database_name": "calkal-db" }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "calkal", "database_id": "bcf1770f-ff0c-4bd9-9559-cb52d9eabc4a" }
+  ],
+  // ใช้กับ build ของ branch อื่นที่ไม่ใช่ production (คำสั่ง wrangler preview)
+  "previews": {
+    "d1_databases": [
+      { "binding": "DB", "database_id": "bcf1770f-ff0c-4bd9-9559-cb52d9eabc4a" }
+    ]
+  },
   "observability": { "enabled": true }
 }
