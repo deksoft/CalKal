@@ -12,24 +12,37 @@
     SECRET_KEY      คีย์เซ็นคุกกี้ (ถ้าไม่ตั้ง จะสุ่มแล้วเก็บไว้ในไฟล์ .secret_key)
     CHAT_IDLE_MIN   ล็อกอัตโนมัติเมื่อไม่ได้ใช้งานกี่นาที (ค่าเริ่มต้น 5)
     HTTPS=1         เปิดเมื่อรันหลัง HTTPS เพื่อให้คุกกี้ส่งเฉพาะ HTTPS
+    DATA_DIR        โฟลเดอร์เก็บข้อมูล (notes.db, รูป, คีย์) — ชี้ไปที่ volume ถาวรเมื่อ deploy
+    PUSH_TITLE      หัวข้อแจ้งเตือน (ค่าเริ่มต้น "CalKal")
+    PUSH_BODY       ข้อความแจ้งเตือน (ค่าเริ่มต้น "ถึงเวลาบันทึกกิจกรรมแล้ว ⌚")
+    PUSH_CONTACT    อีเมลติดต่อสำหรับ Web Push เช่น mailto:you@example.com
 """
 
 import os
+import json
 import secrets
 import sqlite3
+import threading
 import time
 from datetime import timedelta
 from functools import wraps
 
-from flask import (Blueprint, abort, g, jsonify, redirect, render_template_string,
+from flask import (Blueprint, abort, current_app, g, jsonify, redirect, render_template_string,
                    request, send_from_directory, session)
 from markupsafe import Markup
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CHAT_DB = os.path.join(BASE_DIR, "notes.db")
-UPLOAD_DIR = os.path.join(BASE_DIR, "private_uploads")
-KEY_FILE = os.path.join(BASE_DIR, ".secret_key")
+DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR)
+os.makedirs(DATA_DIR, exist_ok=True)
+CHAT_DB = os.path.join(DATA_DIR, "notes.db")
+UPLOAD_DIR = os.path.join(DATA_DIR, "private_uploads")
+KEY_FILE = os.path.join(DATA_DIR, ".secret_key")
+VAPID_PEM = os.path.join(DATA_DIR, "vapid_private.pem")
+
+PUSH_TITLE = os.environ.get("PUSH_TITLE", "CalKal")
+PUSH_BODY = os.environ.get("PUSH_BODY", "ถึงเวลาบันทึกกิจกรรมแล้ว ⌚")
+PUSH_CONTACT = os.environ.get("PUSH_CONTACT", "mailto:push@calkal.invalid")
 
 IDLE_SECONDS = int(os.environ.get("CHAT_IDLE_MIN", "5")) * 60
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -75,6 +88,8 @@ def init_app(app):
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     _init_db()
     app.register_blueprint(bp)
+    app.add_url_rule("/sw.js", "cw_sw", _service_worker)
+    app.add_url_rule("/manifest.webmanifest", "cw_manifest", _manifest)
 
     @app.context_processor
     def _inject_snippet():
@@ -101,6 +116,12 @@ def _init_db():
         CREATE TABLE IF NOT EXISTS unlock_tok (
             tok  TEXT PRIMARY KEY,
             last REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS push_sub (
+            endpoint TEXT PRIMARY KEY,
+            sender   TEXT NOT NULL,
+            sub      TEXT NOT NULL,
+            created  REAL NOT NULL
         );
         CREATE TABLE IF NOT EXISTS peer (
             name      TEXT PRIMARY KEY,
@@ -301,6 +322,7 @@ def api_send():
     cur = db.execute("INSERT INTO msg (sender, kind, body, created) VALUES (?, 'text', ?, ?)",
                      (me, text[:MAX_TEXT], time.time()))
     db.commit()
+    notify_others(me)
     return jsonify(ok=True, id=cur.lastrowid)
 
 
@@ -335,6 +357,7 @@ def api_upload():
     cur = db.execute("INSERT INTO msg (sender, kind, body, img, created) VALUES (?, 'image', ?, ?, ?)",
                      (me, caption, name, time.time()))
     db.commit()
+    notify_others(me)
     return jsonify(ok=True, id=cur.lastrowid)
 
 
@@ -363,6 +386,181 @@ def img(name):
     if "/" in name or "\\" in name or name.startswith("."):
         abort(404)
     return send_from_directory(UPLOAD_DIR, name, max_age=0)
+
+
+# --------------------------------------------------------------------------
+# Web Push — แจ้งเตือนอีกฝ่ายเมื่อมีข้อความใหม่ (ข้อความแจ้งเตือนเป็นแบบปลอมตัว
+# ไม่มีเนื้อหาแชทอยู่ในแจ้งเตือนเลย)
+# --------------------------------------------------------------------------
+try:
+    from pywebpush import WebPushException, webpush
+    from py_vapid import Vapid
+    from cryptography.hazmat.primitives import serialization
+    import base64
+    PUSH_OK = True
+except Exception:          # ไม่มี pywebpush -> ปิดฟีเจอร์แจ้งเตือน แต่แอปยังใช้ได้
+    PUSH_OK = False
+
+_vapid_pub = None
+_last_push = {}            # sender -> เวลาที่ส่งแจ้งเตือนล่าสุด (กันแจ้งรัว)
+PUSH_GAP = 8               # วินาที
+
+
+def _vapid_public_key():
+    global _vapid_pub
+    if _vapid_pub:
+        return _vapid_pub
+    if os.path.exists(VAPID_PEM):
+        v = Vapid.from_file(VAPID_PEM)
+    else:
+        v = Vapid()
+        v.generate_keys()
+        v.save_key(VAPID_PEM)
+        try:
+            os.chmod(VAPID_PEM, 0o600)
+        except OSError:
+            pass
+    raw = v.public_key.public_bytes(serialization.Encoding.X962,
+                                    serialization.PublicFormat.UncompressedPoint)
+    _vapid_pub = base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+    return _vapid_pub
+
+
+def _send_push(rows):
+    payload = json.dumps({"title": PUSH_TITLE, "body": PUSH_BODY}, ensure_ascii=False)
+    dead = []
+    for endpoint, sub in rows:
+        try:
+            webpush(subscription_info=json.loads(sub), data=payload, ttl=3600,
+                    vapid_private_key=VAPID_PEM, vapid_claims={"sub": PUSH_CONTACT},
+                    headers={"Urgency": "high", "Topic": "ck-remind"})
+        except WebPushException as e:
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            if code in (404, 410):
+                dead.append(endpoint)
+        except Exception:
+            pass
+    if dead:
+        db = sqlite3.connect(CHAT_DB)
+        db.executemany("DELETE FROM push_sub WHERE endpoint=?", [(d,) for d in dead])
+        db.commit()
+        db.close()
+
+
+def notify_others(sender):
+    if not PUSH_OK:
+        return
+    now = time.time()
+    if now - _last_push.get(sender, 0) < PUSH_GAP:
+        return
+    _last_push[sender] = now
+    rows = cdb().execute("SELECT endpoint, sub FROM push_sub WHERE sender<>?", (sender,)).fetchall()
+    if rows:
+        _vapid_public_key()
+        threading.Thread(target=_send_push, args=([tuple(r) for r in rows],), daemon=True).start()
+
+
+@bp.get("/api/push/key")
+@need_unlock(api=True)
+def api_push_key():
+    if not PUSH_OK:
+        return jsonify(ok=True, enabled=False)
+    return jsonify(ok=True, enabled=True, key=_vapid_public_key())
+
+
+@bp.post("/api/push/sub")
+@need_unlock(api=True)
+def api_push_sub():
+    me = session.get("cw_me")
+    sub = (request.get_json(silent=True) or {}).get("sub") or {}
+    endpoint = str(sub.get("endpoint", ""))
+    keys = sub.get("keys") or {}
+    if not me or not endpoint.startswith("https://") or not keys.get("p256dh") or not keys.get("auth"):
+        return jsonify(ok=False), 400
+    clean = {"endpoint": endpoint[:1000],
+             "keys": {"p256dh": str(keys["p256dh"])[:200], "auth": str(keys["auth"])[:100]}}
+    db = cdb()
+    db.execute("INSERT OR REPLACE INTO push_sub (endpoint, sender, sub, created) VALUES (?, ?, ?, ?)",
+               (clean["endpoint"], me, json.dumps(clean), time.time()))
+    db.commit()
+    return jsonify(ok=True)
+
+
+@bp.post("/api/push/unsub")
+@need_unlock(api=True)
+def api_push_unsub():
+    endpoint = str((request.get_json(silent=True) or {}).get("endpoint", ""))
+    db = cdb()
+    db.execute("DELETE FROM push_sub WHERE endpoint=?", (endpoint,))
+    db.commit()
+    return jsonify(ok=True)
+
+
+def _service_worker():
+    resp = current_app.response_class(SW_JS, mimetype="application/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["Service-Worker-Allowed"] = "/"
+    return resp
+
+
+def _manifest():
+    data = {
+        "name": "CalKal", "short_name": "CalKal",
+        "description": "บันทึกแคลอรี่รายวัน",
+        "start_url": "/", "scope": "/", "display": "standalone",
+        "background_color": "#f1f5f9", "theme_color": "#059669", "lang": "th",
+        "icons": [
+            {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            {"src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png",
+             "purpose": "maskable"},
+        ],
+    }
+    return current_app.response_class(json.dumps(data, ensure_ascii=False),
+                                      mimetype="application/manifest+json")
+
+
+SW_JS = r"""
+const CACHE = 'ck-static-v1';
+const ASSETS = ['/static/app.css', '/static/icon-192.png', '/static/badge-96.png'];
+self.addEventListener('install', e => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(() => {}));
+});
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith('/static/')) return;
+  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => {
+    const cp = res.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return res;
+  })));
+});
+const APPLE = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && !/Chrome|Android/.test(navigator.userAgent);
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch (_) {}
+  e.waitUntil((async () => {
+    const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    cs.forEach(c => c.postMessage({ t: 'ping' }));
+    const watching = cs.some(c => c.visibilityState === 'visible' && new URL(c.url).pathname.startsWith('/j'));
+    if (watching && !APPLE) return;
+    await self.registration.showNotification(d.title || 'CalKal', {
+      body: d.body || 'ถึงเวลาบันทึกกิจกรรมแล้ว', icon: '/static/icon-192.png', badge: '/static/badge-96.png',
+      tag: 'ck-remind', renotify: true
+    });
+  })());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of cs) { if ('focus' in c) return c.focus(); }
+    return self.clients.openWindow('/');
+  })());
+});
+"""
 
 
 # --------------------------------------------------------------------------
@@ -397,6 +595,7 @@ CALC_SNIPPET = r"""
     </div>
   </div>
 </div>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}</script>
 <style>:where(.ck){background:#f8fafc}.ck{border-radius:.75rem;padding:.6rem 0;border:1px solid #e2e8f0;font-weight:500}
 .ck:active{transform:scale(.96)}</style>
 <script>
@@ -464,9 +663,11 @@ CHAT_PAGE = r"""<!DOCTYPE html>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>บันทึกโภชนาการ</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#059669">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/app.css">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Noto Sans Thai','ui-sans-serif','system-ui'] } } } };</script>
 <style>
   html,body{height:100%}
   body{font-family:'Noto Sans Thai',ui-sans-serif,system-ui}
@@ -489,7 +690,10 @@ CHAT_PAGE = r"""<!DOCTYPE html>
         <span id="peerSt">ผู้ร่วมบันทึก: -</span> · <span id="syncSt">กำลังซิงก์…</span>
       </p>
     </div>
-    <button id="panicBtn" class="shrink-0 px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-sm font-medium">‹ แดชบอร์ด</button>
+    <div class="shrink-0 flex items-center gap-1.5">
+      <button id="bellBtn" class="px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-sm" title="แจ้งเตือน" aria-label="แจ้งเตือน">🔕</button>
+      <button id="panicBtn" class="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-sm font-medium">‹ แดชบอร์ด</button>
+    </div>
   </div>
 </header>
 
@@ -737,6 +941,50 @@ document.addEventListener('paste',function(e){
   if(it){ e.preventDefault(); sendImage(it.getAsFile()); }
 });
 $('lb').onclick=function(){ hide($('lb')); };
+
+/* ---------- แจ้งเตือน (Web Push) ---------- */
+var bell=$('bellBtn'), swReg=null;
+function toast(t){ var s=$('upSt'); s.textContent=t; s.classList.remove('hidden');
+  clearTimeout(toast._t); toast._t=setTimeout(function(){ s.classList.add('hidden'); s.textContent='กำลังแนบรูป…'; },4000); }
+function paintBell(on){ bell.textContent=on?'🔔':'🔕'; bell.title=on?'แจ้งเตือน: เปิด (แตะเพื่อปิด)':'แจ้งเตือน: ปิด (แตะเพื่อเปิด)'; }
+function b64key(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='=';
+  var r=atob(s), a=new Uint8Array(r.length); for(var i=0;i<r.length;i++) a[i]=r.charCodeAt(i); return a; }
+var pushable = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if(pushable){
+  navigator.serviceWorker.register('/sw.js').then(function(){ return navigator.serviceWorker.ready; }).then(function(reg){
+    swReg=reg; return reg.pushManager.getSubscription();
+  }).then(function(sub){
+    paintBell(!!sub);
+    if(sub && ME) postJSON('/api/push/sub',{sub:sub.toJSON()}).catch(function(){});
+  }).catch(function(){ paintBell(false); });
+  navigator.serviceWorker.addEventListener('message',function(e){ if(e.data&&e.data.t==='ping') poll(true); });
+} else paintBell(false);
+bell.onclick=function(){
+  if(!pushable || !swReg){
+    toast(isIOS && !standalone ? 'iPhone: กดปุ่มแชร์ → "เพิ่มไปยังหน้าจอโฮม" แล้วเปิดจากไอคอน CalKal ก่อน จึงจะเปิดแจ้งเตือนได้'
+                               : 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน');
+    return;
+  }
+  if(!ME) return askName();
+  swReg.pushManager.getSubscription().then(function(sub){
+    if(sub){
+      return postJSON('/api/push/unsub',{endpoint:sub.endpoint}).catch(function(){}).then(function(){ return sub.unsubscribe(); })
+        .then(function(){ paintBell(false); toast('ปิดแจ้งเตือนในเครื่องนี้แล้ว'); });
+    }
+    if(Notification.permission==='denied'){ toast('แจ้งเตือนถูกบล็อกไว้ เปิดได้ที่การตั้งค่าเบราว์เซอร์ → การแจ้งเตือน'); return; }
+    return Notification.requestPermission().then(function(p){
+      if(p!=='granted'){ toast('ยังไม่ได้อนุญาตการแจ้งเตือน'); return; }
+      return api('/api/push/key').then(function(d){
+        if(!d.enabled){ toast('เซิร์ฟเวอร์ยังไม่ได้เปิดระบบแจ้งเตือน'); return; }
+        return swReg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64key(d.key)}).then(function(s){
+          return postJSON('/api/push/sub',{sub:s.toJSON()});
+        }).then(function(){ paintBell(true); toast('เปิดแจ้งเตือนแล้ว: จะขึ้นว่า "ถึงเวลาบันทึกกิจกรรม" เมื่อมีบันทึกใหม่'); });
+      });
+    });
+  }).catch(function(e){ if(e&&e.message!=='locked') toast('เปิดแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง'); });
+};
 
 poll(true);
 })();

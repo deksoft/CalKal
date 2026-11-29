@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 from flask import Flask, g, redirect, render_template_string, request, url_for
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(APP_DIR, "energy.db")
+DB_PATH = os.path.join(os.environ.get("DATA_DIR", APP_DIR), "energy.db")
 
 app = Flask(__name__)
 
@@ -427,14 +427,17 @@ PAGE = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ระบบคำนวณพลังงานรายวัน</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<title>CalKal</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#059669">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CalKal">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/app.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<script>
-tailwind.config = { theme: { extend: { fontFamily: { sans: ['Noto Sans Thai', 'ui-sans-serif', 'system-ui'] } } } };
-</script>
 <style>
   body { font-family: 'Noto Sans Thai', ui-sans-serif, system-ui; }
   input[type=number]::-webkit-outer-spin-button,
@@ -866,8 +869,10 @@ updatePreview();
 """
 
 
+init_db()
+
+
 if __name__ == "__main__":
-    init_db()
     print("=" * 62)
     print("  ระบบคำนวณพลังงานรายวัน  ->  http://127.0.0.1:5001")
     print("  ฐานข้อมูล:", DB_PATH)

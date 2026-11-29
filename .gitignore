@@ -7,3 +7,5 @@ __pycache__/
 
 # web version contains the PIN hash; published copy lives on claude.ai
 web/calkal.html
+vapid_private.pem
+data/
