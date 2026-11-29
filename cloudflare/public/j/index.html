@@ -210,7 +210,8 @@ function poll(now){
   if(now){ clearTimeout(timer); }
   if(busy) return; busy=true;
   var idle = Date.now()-lastAct > 60000 ? 1 : 0;
-  var q='/api/msgs?after='+S.last+'&since='+S.since+'&read='+(document.hidden?0:S.last)+'&idle='+idle;
+  var q='/api/msgs?after='+S.last+'&since='+S.since+'&read='+(document.hidden?0:S.last)+'&idle='+idle+'&v='+(document.hidden?0:1);
+  if(!document.hidden) clearBadge();
   api(q).then(function(d){
     if(typeof d.me==='string'){ ME=d.me; if(!ME && !asked) askName(); }
     S.stick = !S.loaded || nearBottom();
@@ -292,6 +293,10 @@ function toast(t){ var s=$('upSt'); s.textContent=t; s.classList.remove('hidden'
 function paintBell(on){ bell.textContent=on?'🔔':'🔕'; bell.title=on?'แจ้งเตือน: เปิด (แตะเพื่อปิด)':'แจ้งเตือน: ปิด (แตะเพื่อเปิด)'; }
 function b64key(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='=';
   var r=atob(s), a=new Uint8Array(r.length); for(var i=0;i<r.length;i++) a[i]=r.charCodeAt(i); return a; }
+function clearBadge(){
+  try{ if(navigator.clearAppBadge) navigator.clearAppBadge().catch(function(){}); }catch(e){}
+  if(swReg && swReg.getNotifications) swReg.getNotifications({tag:'ck-remind'}).then(function(ns){ ns.forEach(function(n){ n.close(); }); }).catch(function(){});
+}
 function testPush(){
   return api('/api/push/test',{method:'POST'}).then(function(d){
     if(d.ok) toast('ส่งแจ้งเตือนทดสอบแล้ว ถ้าไม่เด้งภายในไม่กี่วินาที ให้เช็กว่าเครื่องอนุญาตการแจ้งเตือนของ CalKal');

@@ -65,6 +65,7 @@ const SCHEMA = [
      sub TEXT NOT NULL, created REAL NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS fails (k TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, since REAL NOT NULL DEFAULT 0, until REAL NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS active (dev TEXT PRIMARY KEY, at REAL NOT NULL)`,
 ];
 export async function ensureSchema(db) {
   if (schemaReady) return;
@@ -179,7 +180,19 @@ async function notifyOthers(env, sender, origin) {
   const last = await db.prepare("SELECT v FROM kv WHERE k=?").bind("push:" + sender).first();
   if (last && t - Number(last.v) < PUSH_GAP) return;
   await db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)").bind("push:" + sender, String(t)).run();
-  const subs = (await db.prepare("SELECT endpoint, sub FROM push_sub WHERE sender<>?").bind(sender).all()).results;
+  // ข้ามเครื่องที่กำลังเปิดหน้าบันทึกอยู่บนจอ (ส่งสัญญาณมาภายใน 25 วินาที)
+  const subs = (await db.prepare(
+    `SELECT p.endpoint, p.sub, p.sender FROM push_sub p LEFT JOIN active a ON a.dev = p.dev
+     WHERE p.sender <> ? AND (a.at IS NULL OR a.at < ?)`).bind(sender, t - 25).all()).results;
+  // จำนวนบันทึกที่ผู้รับยังไม่ได้อ่าน -> ตัวเลขบนไอคอนแอป
+  const unread = {};
+  for (const name of new Set(subs.map((s) => s.sender))) {
+    const r = await db.prepare(
+      `SELECT COUNT(*) AS c FROM msg WHERE deleted=0 AND sender<>?
+       AND id > COALESCE((SELECT last_read FROM peer WHERE name=?), 0)`).bind(name, name).first();
+    unread[name] = (r && r.c) || 0;
+  }
+  subs.forEach((s) => { s.badge = unread[s.sender] || 0; });
   await sendPush(env, subs, false, origin);
 }
 
@@ -188,17 +201,17 @@ async function sendPush(env, subs, test, origin) {
   const db = env.DB;
   if (!subs.length) return [];
   const vapid = await vapidKeys(db);
-  const payload = JSON.stringify({
+  const payload = (s) => JSON.stringify({
     title: env.PUSH_TITLE || "CalKal",
     body: env.PUSH_BODY || "ถึงเวลาบันทึกกิจกรรมแล้ว ⌚",
-    test,
+    test, badge: s.badge || 0,
   });
   let contact = String(env.PUSH_CONTACT || "").trim();
   if (!/^(mailto:[^@\s]+@[^@\s]+\.[a-z]{2,}|https:\/\/\S+)$/i.test(contact) || /\.invalid$/i.test(contact)) contact = origin;
   return Promise.all(subs.map(async (s) => {
     try {
       const sub = JSON.parse(s.sub);
-      const body = await encryptPush(sub, payload);
+      const body = await encryptPush(sub, payload(s));
       const res = await fetch(sub.endpoint, {
         method: "POST", body,
         headers: {
@@ -289,6 +302,11 @@ export async function handleApi(ctx) {
     const after = parseInt(url.searchParams.get("after") || "0", 10) || 0;
     const since = parseFloat(url.searchParams.get("since") || "0") || 0;
     const read = parseInt(url.searchParams.get("read") || "0", 10) || 0;
+    if (url.searchParams.get("v") === "1") {
+      // หน้าบันทึกเปิดอยู่บนจอเครื่องนี้ -> ไม่ต้องส่งแจ้งเตือนมาเครื่องนี้
+      await db.prepare(`INSERT INTO active (dev, at) VALUES (?, ?)
+        ON CONFLICT(dev) DO UPDATE SET at=excluded.at WHERE excluded.at - active.at > 8`).bind(a.dev, t).run();
+    }
     if (me) {
       const p = await db.prepare("SELECT last_read, last_seen FROM peer WHERE name=?").bind(me).first();
       if (!p) await db.prepare("INSERT OR IGNORE INTO peer (name, last_read, last_seen) VALUES (?, ?, ?)").bind(me, read, t).run();
