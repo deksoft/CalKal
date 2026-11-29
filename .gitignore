@@ -9,3 +9,5 @@ __pycache__/
 web/calkal.html
 vapid_private.pem
 data/
+.wrangler/
+node_modules/

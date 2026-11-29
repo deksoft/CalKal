@@ -391,6 +391,33 @@ A: อยู่ในไฟล์ `energy.db` บนเครื่องขอ�
 ### 🚀 เอาขึ้นออนไลน์ (ใช้งานจริง 2 เครื่อง)
 ต้องมี **HTTPS** และ **ดิสก์ถาวร** (เก็บ `notes.db`, รูป, คีย์) — ตั้ง `DATA_DIR` ให้ชี้ไป volume
 
+**⭐ แนะนำ: Cloudflare Pages (ฟรี, ไม่หลับ, ไม่ต้องมีเครื่อง, deploy จาก GitHub อัตโนมัติ)**
+โค้ดอยู่ในโฟลเดอร์ `cloudflare/` (JavaScript + ฐานข้อมูล D1) ฟีเจอร์เหมือนเวอร์ชัน Python ทุกอย่าง
+PIN **ไม่ได้อยู่ในโค้ด** — ตั้งเป็น secret ใน Cloudflare
+
+1. สมัคร https://dash.cloudflare.com/sign-up (ฟรี)
+2. **สร้างฐานข้อมูล:** เมนู *Storage & Databases → D1 SQL Database → Create* → ตั้งชื่อ `calkal` → Create
+   (ตารางจะถูกสร้างอัตโนมัติตอนใช้งานครั้งแรก)
+3. **สร้างเว็บ:** เมนู *Workers & Pages → Create → แท็บ Pages → Connect to Git* → อนุญาต GitHub → เลือก repo `CalKal`
+   - Production branch: `claude/private-chat-app-pin-y28k42` (หรือ branch ที่ merge แล้ว)
+   - Framework preset: `None`
+   - Build command: *(เว้นว่าง)*
+   - Build output directory: `public`
+   - Root directory (Advanced): `cloudflare`
+   - กด **Save and Deploy**
+4. **ผูกฐานข้อมูล:** เข้าโปรเจกต์ → *Settings → Bindings → Add → D1 database*
+   Variable name: `DB` → เลือก `calkal` → Save
+5. **ตั้ง PIN:** *Settings → Variables and Secrets → Add* → Type: **Secret**
+   Name: `CHAT_PIN` Value: PIN 6 หลักที่ต้องการ → Save
+   (ไม่บังคับ: `PUSH_CONTACT` = `mailto:อีเมลคุณ`, `PUSH_TITLE`, `PUSH_BODY`)
+6. **Deploy ใหม่ให้ค่าข้างบนมีผล:** แท็บ *Deployments* → deployment ล่าสุด → **⋯ → Retry deployment**
+7. เปิด `https://<ชื่อโปรเจกต์>.pages.dev` ส่งให้แฟน → ติดตั้งลงหน้าจอโฮม → ใส่ PIN → กด 🔔
+
+- อัปเดตโค้ด: push ขึ้น GitHub แล้ว Cloudflare deploy ให้เอง
+- โควตาฟรีที่เกี่ยว: Functions 100,000 ครั้ง/วัน (2 คนแชททั้งวันใช้ราว 20,000–30,000), D1 5GB, รูปละไม่เกิน 1.5MB (ระบบย่อรูปให้อัตโนมัติ)
+- ชั้นป้องกันเพิ่ม (ไม่บังคับ): *Zero Trust → Access → Applications → Self-hosted* ใส่โดเมน `.pages.dev`
+  แล้วตั้ง policy ให้เข้าได้เฉพาะอีเมลคุณกับแฟน (ล็อกอินด้วยรหัส OTP ทางอีเมล) — Cloudflare อาจขอข้อมูลบัตรตอนเปิดแผน Zero Trust ฟรี
+
 **ทางเลือกฟรี — Oracle Cloud Always Free + DuckDNS (ฟรีถาวร, ไม่หลับ, ไม่ต้องเปิดคอม)**
 1. สมัคร https://www.oracle.com/cloud/free/ (ต้องผูกบัตรเพื่อยืนยันตัวตน แต่ใช้ทรัพยากร Always Free จะไม่ถูกเก็บเงิน)
 2. Compute → Instances → **Create instance** → Image: **Ubuntu 22.04/24.04** → Shape: ที่มีป้าย *Always Free-eligible*
