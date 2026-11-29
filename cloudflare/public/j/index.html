@@ -295,7 +295,7 @@ function b64key(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s
 function testPush(){
   return api('/api/push/test',{method:'POST'}).then(function(d){
     if(d.ok) toast('ส่งแจ้งเตือนทดสอบแล้ว ถ้าไม่เด้งภายในไม่กี่วินาที ให้เช็กว่าเครื่องอนุญาตการแจ้งเตือนของ CalKal');
-    else toast('ส่งแจ้งเตือนทดสอบไม่สำเร็จ (รหัส '+((d.codes||[]).join(',')||'ไม่มีเครื่องที่ลงทะเบียน')+')');
+    else toast('ส่งแจ้งเตือนทดสอบไม่สำเร็จ (รหัส '+((d.codes||[]).join(' | ')||'ไม่มีเครื่องที่ลงทะเบียน')+')');
   }).catch(function(){ toast('ส่งแจ้งเตือนทดสอบไม่สำเร็จ'); });
 }
 var pushable = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

@@ -173,18 +173,18 @@ export async function vapidHeader(endpoint, vapid, contact) {
   const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(h + "." + c));
   return `vapid t=${h}.${c}.${b64u(sig)}, k=${vapid.pub}`;
 }
-async function notifyOthers(env, sender) {
+async function notifyOthers(env, sender, origin) {
   const db = env.DB;
   const t = now();
   const last = await db.prepare("SELECT v FROM kv WHERE k=?").bind("push:" + sender).first();
   if (last && t - Number(last.v) < PUSH_GAP) return;
   await db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)").bind("push:" + sender, String(t)).run();
   const subs = (await db.prepare("SELECT endpoint, sub FROM push_sub WHERE sender<>?").bind(sender).all()).results;
-  await sendPush(env, subs, false);
+  await sendPush(env, subs, false, origin);
 }
 
 // ส่งแจ้งเตือนไปยังรายการ subscription; คืน status code ของแต่ละเครื่อง (0 = ส่งไม่ได้)
-async function sendPush(env, subs, test) {
+async function sendPush(env, subs, test, origin) {
   const db = env.DB;
   if (!subs.length) return [];
   const vapid = await vapidKeys(db);
@@ -193,7 +193,8 @@ async function sendPush(env, subs, test) {
     body: env.PUSH_BODY || "ถึงเวลาบันทึกกิจกรรมแล้ว ⌚",
     test,
   });
-  const contact = env.PUSH_CONTACT || "mailto:push@calkal.invalid";
+  let contact = String(env.PUSH_CONTACT || "").trim();
+  if (!/^(mailto:[^@\s]+@[^@\s]+\.[a-z]{2,}|https:\/\/\S+)$/i.test(contact) || /\.invalid$/i.test(contact)) contact = origin;
   return Promise.all(subs.map(async (s) => {
     try {
       const sub = JSON.parse(s.sub);
@@ -208,6 +209,11 @@ async function sendPush(env, subs, test) {
       });
       if (res.status === 404 || res.status === 410) {
         await db.prepare("DELETE FROM push_sub WHERE endpoint=?").bind(s.endpoint).run();
+      }
+      if (!res.ok) {
+        let why = "";
+        try { why = (await res.text()).slice(0, 120); } catch (_) {}
+        return res.status + (why ? " " + why.replace(/\s+/g, " ") : "");
       }
       return res.status;
     } catch (e) { return 0; }
@@ -311,7 +317,7 @@ export async function handleApi(ctx) {
     const text = String((await body(req)).text || "").trim().slice(0, MAX_TEXT);
     if (!me || !text) return json({ ok: false }, 400);
     const r = await db.prepare("INSERT INTO msg (sender, kind, body, created) VALUES (?, 'text', ?, ?)").bind(me, text, now()).run();
-    ctx.waitUntil(notifyOthers(env, me));
+    ctx.waitUntil(notifyOthers(env, me, url.origin));
     return json({ ok: true, id: r.meta.last_row_id });
   }
 
@@ -329,7 +335,7 @@ export async function handleApi(ctx) {
       db.prepare("INSERT INTO img (id, type, data, created) VALUES (?, ?, ?, ?)").bind(id, type, data, now()),
       db.prepare("INSERT INTO msg (sender, kind, body, img, created) VALUES (?, 'image', ?, ?, ?)").bind(me, caption, id, now()),
     ]);
-    ctx.waitUntil(notifyOthers(env, me));
+    ctx.waitUntil(notifyOthers(env, me, url.origin));
     return json({ ok: true });
   }
 
@@ -365,8 +371,8 @@ export async function handleApi(ctx) {
   }
   if (path === "push/test" && POST) {
     const subs = (await db.prepare("SELECT endpoint, sub FROM push_sub WHERE dev=?").bind(a.dev).all()).results;
-    const codes = await sendPush(env, subs, true);
-    return json({ ok: codes.some((c) => c >= 200 && c < 300), codes });
+    const codes = await sendPush(env, subs, true, url.origin);
+    return json({ ok: codes.some((c) => typeof c === "number" && c >= 200 && c < 300), codes });
   }
   if (path === "push/unsub" && POST) {
     const endpoint = String((await body(req)).endpoint || "");
