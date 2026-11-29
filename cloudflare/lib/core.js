@@ -75,15 +75,19 @@ export async function ensureSchema(db) {
 // ---------------------------------------------------------------- PIN + lockout
 async function sha(s) { return new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s))); }
 async function pinMatches(code, pin) {
+  code = String(code || "").trim();
+  pin = String(pin || "").trim();
   if (!pin || !code) return false;
   const [a, b] = await Promise.all([sha("ck:" + code), sha("ck:" + pin)]);
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
   return d === 0;
 }
+// คืนจำนวนวินาทีที่ยังถูกล็อก (0 = ไม่ล็อก)
 async function lockedOut(db, ip) {
   const r = await db.prepare("SELECT until FROM fails WHERE k IN (?, 'global')").bind("ip:" + ip).all();
-  return r.results.some((x) => x.until > now());
+  const left = Math.max(0, ...r.results.map((x) => x.until - now()));
+  return Math.ceil(left);
 }
 async function recordFail(db, ip) {
   const t = now();
@@ -228,7 +232,10 @@ export async function handleApi(ctx) {
   // ---- ไม่ต้องปลดล็อก
   if (path === "unlock" && POST) {
     const code = String((await body(req)).code || "").slice(0, 32);
-    if (await lockedOut(db, ip)) return json({ ok: false });
+    // e: "E1" = ยังไม่ได้ตั้ง CHAT_PIN, "E2" = ถูกล็อกชั่วคราว (wait = วินาที) — ไม่บอกว่า PIN ถูกหรือผิด
+    if (!String(env.CHAT_PIN || "").trim()) return json({ ok: false, e: "E1" });
+    const wait = await lockedOut(db, ip);
+    if (wait) return json({ ok: false, e: "E2", wait });
     if (!(await pinMatches(code, env.CHAT_PIN))) { await recordFail(db, ip); return json({ ok: false }); }
     await db.prepare("DELETE FROM fails WHERE k=?").bind("ip:" + ip).run();
     const c = cookies(req);

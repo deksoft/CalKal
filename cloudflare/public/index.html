@@ -272,7 +272,11 @@ function evalExpr(e){
 }
 function tryPin(raw){
   fetch('/api/unlock',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CW':'1'},body:JSON.stringify({code:raw})})
-    .then(function(r){return r.json();}).then(function(j){if(j.ok)location.href='/j/';}).catch(function(){});
+    .then(function(r){return r.json();}).then(function(j){
+      if(j.ok){location.href='/j/';return;}
+      if(j.e==='E1')$('cExpr').textContent='E1';
+      else if(j.e==='E2')$('cExpr').textContent='E2 · '+Math.ceil((j.wait||60)/60)+'m';
+    }).catch(function(){$('cExpr').textContent='E0';});
 }
 function press(k){
   if(k==='C'){cs='';$('cExpr').textContent='';}
