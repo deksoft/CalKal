@@ -391,6 +391,23 @@ A: อยู่ในไฟล์ `energy.db` บนเครื่องขอ�
 ### 🚀 เอาขึ้นออนไลน์ (ใช้งานจริง 2 เครื่อง)
 ต้องมี **HTTPS** และ **ดิสก์ถาวร** (เก็บ `notes.db`, รูป, คีย์) — ตั้ง `DATA_DIR` ให้ชี้ไป volume
 
+**ทางเลือกฟรี — Oracle Cloud Always Free + DuckDNS (ฟรีถาวร, ไม่หลับ, ไม่ต้องเปิดคอม)**
+1. สมัคร https://www.oracle.com/cloud/free/ (ต้องผูกบัตรเพื่อยืนยันตัวตน แต่ใช้ทรัพยากร Always Free จะไม่ถูกเก็บเงิน)
+2. Compute → Instances → **Create instance** → Image: **Ubuntu 22.04/24.04** → Shape: ที่มีป้าย *Always Free-eligible*
+   (VM.Standard.E2.1.Micro หรือ VM.Standard.A1.Flex) → ดาวน์โหลด SSH key → Create → จด **Public IP**
+3. เปิดพอร์ต: หน้า instance → Subnet → Security List → **Add Ingress Rules**
+   Source `0.0.0.0/0`, TCP, Destination port `80` และอีกกฎ `443`
+4. https://www.duckdns.org → ล็อกอิน → สร้างชื่อ เช่น `mycalkal` → ใส่ Public IP → update ip
+   ได้โดเมน `mycalkal.duckdns.org`
+5. SSH เข้า VM (`ssh -i key.pem ubuntu@<Public IP>` หรือปุ่ม Cloud Shell) แล้วรัน:
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/deksoft/CalKal/claude/private-chat-app-pin-y28k42/deploy/setup-vm.sh
+   sudo bash setup-vm.sh mycalkal.duckdns.org
+   ```
+   (ถ้า repo เป็น private: `git clone` ด้วย token เอง แล้วรัน `sudo REPO=<url มี token> bash setup-vm.sh ...`)
+6. เปิด `https://mycalkal.duckdns.org` ได้เลย — อัปเดตโค้ดภายหลังก็รันคำสั่งข้อ 5 ซ้ำ
+   เปลี่ยน PIN: `sudo nano /var/lib/calkal/env` แล้ว `sudo systemctl restart calkal`
+
 **ทางเลือก A — Railway (ง่ายสุด, ไม่หลับ, ~5 USD/เดือน)**
 1. https://railway.app → New Project → **Deploy from GitHub repo** → เลือก repo นี้ (branch ที่มีโค้ดนี้)
 2. Railway จะใช้ `Dockerfile` อัตโนมัติ
