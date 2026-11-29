@@ -203,7 +203,7 @@ async function sendPush(env, subs, test, origin) {
         method: "POST", body,
         headers: {
           "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream",
-          TTL: "3600", Urgency: "high", Topic: "ck-remind",
+          TTL: "3600", // ไม่ส่ง Topic/Urgency: Apple ตอบ 400 กับบางรูปแบบ
           Authorization: await vapidHeader(sub.endpoint, vapid, contact),
         },
       });
