@@ -413,6 +413,9 @@ PIN **ไม่ได้อยู่ในโค้ด** — ตั้งเป�
 6. **Deploy ใหม่ให้ค่าข้างบนมีผล:** แท็บ *Deployments* → deployment ล่าสุด → **⋯ → Retry deployment**
 7. เปิด `https://<ชื่อโปรเจกต์>.pages.dev` ส่งให้แฟน → ติดตั้งลงหน้าจอโฮม → ใส่ PIN → กด 🔔
 
+- **ถ้า Cloudflare สร้างเป็น Worker** (หน้า build มี Deploy command `npx wrangler deploy`): ใช้ได้เลย
+  repo มี `wrangler.jsonc` แล้ว ฐานข้อมูล D1 ชื่อ `calkal-db` ถูกสร้างและผูกให้อัตโนมัติ — เหลือแค่ตั้ง secret `CHAT_PIN`
+  ที่ *Settings → Variables and Secrets* แล้ว deploy ใหม่ (ลิงก์จะเป็น `https://calkal.<บัญชี>.workers.dev`)
 - อัปเดตโค้ด: push ขึ้น GitHub แล้ว Cloudflare deploy ให้เอง
 - โควตาฟรีที่เกี่ยว: Functions 100,000 ครั้ง/วัน (2 คนแชททั้งวันใช้ราว 20,000–30,000), D1 5GB, รูปละไม่เกิน 1.5MB (ระบบย่อรูปให้อัตโนมัติ)
 - ชั้นป้องกันเพิ่ม (ไม่บังคับ): *Zero Trust → Access → Applications → Self-hosted* ใส่โดเมน `.pages.dev`
