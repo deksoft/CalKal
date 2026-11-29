@@ -17,9 +17,11 @@
   .veil main,.veil footer{filter:blur(18px)}
   .thumb{filter:blur(16px) saturate(.6);transition:filter .2s}
   .thumb.show{filter:none}
-  .row:hover .del{opacity:1}
-  .del{opacity:.25}
-  @media (hover:none){.del{opacity:.5}}
+  .row:hover .del,.row:hover .rep{opacity:1}
+  .del,.rep{opacity:.25}
+  @media (hover:none){.del,.rep{opacity:.55}}
+  .quote{display:block;width:100%;text-align:left;border-left:3px solid #10b981;background:#f8fafc;border-radius:6px;padding:3px 8px;margin-bottom:4px}
+  .row.flash{background:#fef9c3;transition:background .3s}
   .body-text{white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
@@ -30,7 +32,7 @@
     <div class="min-w-0">
       <h1 class="text-lg font-bold truncate">📋 บันทึกโภชนาการ (ร่วมกัน)</h1>
       <p class="text-emerald-50 text-xs truncate">
-        <span id="peerSt">ผู้ร่วมบันทึก: -</span> · <span id="syncSt">กำลังซิงก์…</span>
+        <span id="peerDot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.4);margin-right:4px;vertical-align:middle"></span><span id="peerSt">ผู้ร่วมบันทึก: -</span><span class="hidden sm:inline"> · <span id="syncSt">กำลังซิงก์…</span></span>
       </p>
     </div>
     <div class="shrink-0 flex items-center gap-1.5">
@@ -55,6 +57,13 @@
 <footer class="bg-white border-t border-slate-200" style="padding-bottom:env(safe-area-inset-bottom)">
   <div class="max-w-3xl mx-auto px-3 sm:px-4 py-2.5">
     <div id="upSt" class="hidden text-xs text-emerald-600 mb-1">กำลังแนบรูป…</div>
+    <div id="replyBar" class="hidden items-center gap-2 mb-2 rounded-lg bg-slate-50 border-l-4 border-emerald-500 px-3 py-1.5">
+      <div class="flex-1 min-w-0">
+        <div class="text-[11px] font-medium text-emerald-700" id="replyWho"></div>
+        <div class="text-xs text-slate-500 truncate" id="replyTxt"></div>
+      </div>
+      <button type="button" id="replyX" class="shrink-0 text-slate-400 hover:text-slate-600 text-lg leading-none" title="ยกเลิกการตอบกลับ">×</button>
+    </div>
     <form id="form" class="flex items-end gap-2">
       <label class="shrink-0 cursor-pointer px-3 py-2 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 text-sm" title="แนบรูป">
         📎<input id="file" type="file" accept="image/*" class="hidden">
@@ -163,6 +172,14 @@ function addMsg(m){
     (m.mine?'bg-emerald-50 text-emerald-700':'bg-sky-50 text-sky-700'), m.sender));
   row.appendChild(tag);
   var body=el('div','flex-1 min-w-0');
+  if(m.reply){
+    var q=el('button','quote');
+    q.type='button';
+    q.appendChild(el('div','text-[11px] font-medium text-emerald-700 truncate', m.reply.sender ? 'ตอบกลับ '+m.reply.sender : 'ตอบกลับ'));
+    q.appendChild(el('div','text-xs text-slate-500 truncate', snippet(m.reply)));
+    q.onclick=function(){ jumpTo(m.reply.id); };
+    body.appendChild(q);
+  }
   if(m.kind==='image'){
     var wrap=el('div','relative inline-block overflow-hidden rounded-lg border border-slate-200 align-top');
     var im=el('img','thumb block max-h-48 max-w-full cursor-pointer');
@@ -185,6 +202,10 @@ function addMsg(m){
     S.lastMine=Math.max(S.lastMine,m.id);
   }
   row.appendChild(body);
+  var rp=el('button','rep shrink-0 ml-2 text-slate-400 hover:text-emerald-600 text-sm leading-none','↩');
+  rp.title='ตอบกลับ'; rp.setAttribute('aria-label','ตอบกลับ');
+  rp.onclick=function(){ setReply(m); };
+  row.appendChild(rp);
   if(m.mine){
     var del=el('button','del shrink-0 ml-2 text-slate-400 hover:text-rose-500 text-base leading-none','×');
     del.title='ลบ';
@@ -192,6 +213,34 @@ function addMsg(m){
     row.appendChild(del);
   }
   list.appendChild(row);
+}
+function snippet(r){
+  if(r.deleted) return 'รายการนี้ถูกลบแล้ว';
+  if(r.kind==='image') return '📷 รูปอาหาร'+(r.body?' · '+r.body:'');
+  return (r.body||'').replace(/\s+/g,' ');
+}
+var replyTo=null;
+function setReply(m){
+  replyTo=m.id;
+  $('replyWho').textContent='ตอบกลับ '+m.sender;
+  $('replyTxt').textContent=snippet({kind:m.kind, body:m.body});
+  show($('replyBar')); txt.focus();
+}
+function clearReply(){ replyTo=null; hide($('replyBar')); }
+$('replyX').onclick=clearReply;
+function jumpTo(id){
+  var r=$('m'+id); if(!r) return;
+  r.scrollIntoView({behavior:'smooth', block:'center'});
+  r.classList.add('flash'); setTimeout(function(){ r.classList.remove('flash'); },1600);
+}
+function lastSeen(ts, now){
+  var d=new Date(ts*1000), t=new Date(), hm=pad(d.getHours())+':'+pad(d.getMinutes());
+  var ago=now-ts;
+  if(ago<3600) return Math.max(1,Math.round(ago/60))+' นาทีที่แล้ว';
+  if(dayKey(d)===dayKey(t)) return 'วันนี้ '+hm;
+  var y=new Date(); y.setDate(t.getDate()-1);
+  if(dayKey(d)===dayKey(y)) return 'เมื่อวาน '+hm;
+  return d.getDate()+' '+MONTHS[d.getMonth()]+' '+hm;
 }
 function removeMsg(id){ var r=$('m'+id); if(r) r.remove(); }
 function updateReceipt(){
@@ -222,7 +271,9 @@ function poll(now){
     $('empty').classList.toggle('hidden', list.children.length>0);
     updateReceipt();
     var on = d.now-d.peer_seen < 15;
-    $('peerSt').textContent = 'ผู้ร่วมบันทึก: '+(on?'กำลังใช้งาน':(d.peer_seen?'ล่าสุด '+fmtAgo(d.now-d.peer_seen):'-'));
+    var pa=d.peer_active||0, online = pa && d.now-pa < 20;
+    $('peerDot').style.background = online ? '#bef264' : 'rgba(255,255,255,.4)';
+    $('peerSt').textContent = 'ผู้ร่วมบันทึก: '+(online?'ออนไลน์อยู่':(pa?'ออกไปล่าสุด '+lastSeen(pa,d.now):'-'));
     var t=new Date(); $('syncSt').textContent='ซิงก์ล่าสุด '+pad(t.getHours())+':'+pad(t.getMinutes());
     if(S.stick) toBottom();
     if(gotOther && S.loaded && document.hidden){ S.unread++; document.title='('+S.unread+') บันทึกโภชนาการ'; }
@@ -245,7 +296,8 @@ $('form').onsubmit=function(e){
   e.preventDefault(); if(!ME) return askName();
   var v=txt.value.trim(); if(!v) return;
   txt.value=''; grow();
-  postJSON('/api/send',{text:v}).then(function(){ S.loaded=false; poll(true); })
+  var rt=replyTo; clearReply();
+  postJSON('/api/send',{text:v, reply_to:rt}).then(function(){ S.loaded=false; poll(true); })
     .catch(function(){ txt.value=v; grow(); alert('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'); });
 };
 
@@ -270,10 +322,11 @@ function sendImage(file){
   $('upSt').classList.remove('hidden');
   shrink(file).then(function(b){
     var fd=new FormData(); fd.append('f',b,'img'); fd.append('caption',txt.value.trim());
+    if(replyTo) fd.append('reply_to', String(replyTo));
     return api('/api/upload',{method:'POST',body:fd});
   }).then(function(d){
     if(!d.ok) throw new Error(d.err||'');
-    txt.value=''; grow(); S.loaded=false; poll(true);
+    txt.value=''; grow(); clearReply(); S.loaded=false; poll(true);
   }).catch(function(e){ if(e.message!=='locked') alert('แนบรูปไม่สำเร็จ '+(e.message||'')); })
     .finally(function(){ $('upSt').classList.add('hidden'); });
 }

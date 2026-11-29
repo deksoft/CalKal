@@ -70,6 +70,11 @@ const SCHEMA = [
 export async function ensureSchema(db) {
   if (schemaReady) return;
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
+  // คอลัมน์ที่เพิ่มภายหลัง (ฐานข้อมูลเดิมยังไม่มี)
+  const cols = (await db.prepare("SELECT name FROM pragma_table_info('msg')").all()).results.map((r) => r.name);
+  if (!cols.includes("reply_to")) {
+    try { await db.prepare("ALTER TABLE msg ADD COLUMN reply_to INTEGER").run(); } catch (_) { /* มีแล้ว */ }
+  }
   schemaReady = true;
 }
 
@@ -242,6 +247,12 @@ function sniff(a) {
       a[8] === 0x57 && a[9] === 0x45 && a[10] === 0x42 && a[11] === 0x50) return "image/webp";
   return null;
 }
+async function validReply(db, v) {
+  const id = parseInt(v, 10);
+  if (!id) return null;
+  const r = await db.prepare("SELECT id FROM msg WHERE id=? AND deleted=0").bind(id).first();
+  return r ? id : null;
+}
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 
 export async function handleApi(ctx) {
@@ -316,25 +327,40 @@ export async function handleApi(ctx) {
       }
     }
     const rows = after <= 0
-      ? (await db.prepare("SELECT * FROM (SELECT id, sender, kind, body, img, created FROM msg WHERE deleted=0 ORDER BY id DESC LIMIT 300) ORDER BY id").all()).results
-      : (await db.prepare("SELECT id, sender, kind, body, img, created FROM msg WHERE deleted=0 AND id>? ORDER BY id LIMIT 500").bind(after).all()).results;
+      ? (await db.prepare(`SELECT * FROM (SELECT m.id, m.sender, m.kind, m.body, m.img, m.created, m.reply_to,
+                  r.sender AS r_sender, r.kind AS r_kind, r.body AS r_body, r.deleted AS r_del
+           FROM msg m LEFT JOIN msg r ON r.id = m.reply_to WHERE m.deleted=0 ORDER BY m.id DESC LIMIT 300) ORDER BY id`).all()).results
+      : (await db.prepare(`SELECT m.id, m.sender, m.kind, m.body, m.img, m.created, m.reply_to,
+                  r.sender AS r_sender, r.kind AS r_kind, r.body AS r_body, r.deleted AS r_del
+           FROM msg m LEFT JOIN msg r ON r.id = m.reply_to WHERE m.deleted=0 AND m.id>? ORDER BY m.id LIMIT 500`).bind(after).all()).results;
     const del = since
       ? (await db.prepare("SELECT id FROM msg WHERE deleted=1 AND deleted_at>?").bind(since).all()).results.map((r) => r.id)
       : [];
     const peer = await db.prepare("SELECT MAX(last_read) AS r, MAX(last_seen) AS s FROM peer WHERE name<>?").bind(me).first();
+    // อีกฝ่ายเปิดหน้าบันทึกอยู่บนจอล่าสุดเมื่อไร (ใช้แสดงออนไลน์ / ออกไปล่าสุด)
+    const act = await db.prepare(
+      "SELECT MAX(a.at) AS at FROM active a JOIN dev d ON d.id = a.dev WHERE d.name <> '' AND d.name <> ?").bind(me).first();
     return json({
       ok: true, me, now: t, del_ids: del, peer_read: (peer && peer.r) || 0, peer_seen: (peer && peer.s) || 0,
+      peer_active: (act && act.at) || 0,
       msgs: rows.map((r) => ({
         id: r.id, sender: r.sender, mine: r.sender === me, kind: r.kind, body: r.body, t: r.created,
         img: r.img ? "/api/img/" + r.img : null,
+        reply: r.reply_to ? {
+          id: r.reply_to, sender: r.r_sender || "", kind: r.r_kind || "text",
+          body: r.r_del ? "" : String(r.r_body || "").slice(0, 120), deleted: !r.r_sender || !!r.r_del,
+        } : null,
       })),
     });
   }
 
   if (path === "send" && POST) {
-    const text = String((await body(req)).text || "").trim().slice(0, MAX_TEXT);
+    const b = await body(req);
+    const text = String(b.text || "").trim().slice(0, MAX_TEXT);
     if (!me || !text) return json({ ok: false }, 400);
-    const r = await db.prepare("INSERT INTO msg (sender, kind, body, created) VALUES (?, 'text', ?, ?)").bind(me, text, now()).run();
+    const replyTo = await validReply(db, b.reply_to);
+    const r = await db.prepare("INSERT INTO msg (sender, kind, body, created, reply_to) VALUES (?, 'text', ?, ?, ?)")
+      .bind(me, text, now(), replyTo).run();
     ctx.waitUntil(notifyOthers(env, me, url.origin));
     return json({ ok: true, id: r.meta.last_row_id });
   }
@@ -351,7 +377,8 @@ export async function handleApi(ctx) {
     const caption = String(form.get("caption") || "").trim().slice(0, MAX_TEXT);
     await db.batch([
       db.prepare("INSERT INTO img (id, type, data, created) VALUES (?, ?, ?, ?)").bind(id, type, data, now()),
-      db.prepare("INSERT INTO msg (sender, kind, body, img, created) VALUES (?, 'image', ?, ?, ?)").bind(me, caption, id, now()),
+      db.prepare("INSERT INTO msg (sender, kind, body, img, created, reply_to) VALUES (?, 'image', ?, ?, ?, ?)")
+        .bind(me, caption, id, now(), await validReply(db, form.get("reply_to"))),
     ]);
     ctx.waitUntil(notifyOthers(env, me, url.origin));
     return json({ ok: true });
