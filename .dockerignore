@@ -1,0 +1,7 @@
+.git
+notes.db
+private_uploads/
+.secret_key
+vapid_private.pem
+web/
+__pycache__/

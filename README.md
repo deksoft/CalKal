@@ -327,3 +327,135 @@ A: อยู่ในไฟล์ `energy.db` บนเครื่องขอ�
 
 > ⚠️ แอปนี้ทำขึ้นเพื่อการติดตามพลังงานเบื้องต้นเท่านั้น **ไม่ใช่คำแนะนำทางการแพทย์**
 > หากมีโรคประจำตัวหรือต้องการวางแผนโภชนาการอย่างจริงจัง ควรปรึกษาแพทย์หรือนักกำหนดอาหาร
+
+---
+
+## 🔒 โหมดส่วนตัว (Private notes)
+
+แอปนี้มีห้องบันทึกส่วนตัวสำหรับ 2 คนซ่อนอยู่ หน้าตาเป็น **"บันทึกโภชนาการ (ร่วมกัน)"** ให้กลมกลืนกับแอป
+ส่งข้อความและรูปได้ ซิงก์อัตโนมัติทุก ~2.5 วินาที
+
+### วิธีเข้า
+1. หน้าแดชบอร์ด กดปุ่ม **🧮** มุมขวาล่าง (เครื่องคิดเลข ใช้คิดเลขได้จริง)
+2. พิมพ์ PIN 6 หลัก แล้วกด **=** → เข้าหน้าบันทึกทันที
+   ถ้าใส่ผิด เครื่องคิดเลขก็แค่แสดงตัวเลขตามปกติ ไม่มีข้อความแจ้งผิด
+3. ครั้งแรกในแต่ละเครื่อง ให้ตั้ง "ชื่อผู้บันทึก" (ชื่อที่จะโชว์ในรายการ)
+
+### การใช้งาน
+| ทำอะไร | วิธี |
+|---|---|
+| ส่งข้อความ | พิมพ์ในช่อง "เพิ่มบันทึก…" แล้วกด **บันทึก** (คอมฯ: Enter = ส่ง, Shift+Enter = ขึ้นบรรทัด) |
+| ส่งรูป | กด 📎 หรือวางรูป (Ctrl+V) — รูปถูกย่อเหลือ ≤1600px ก่อนส่ง |
+| ดูรูป | รูปจะ **เบลอไว้เสมอ** แตะ 1 ครั้งเพื่อดู (เบลอกลับเองใน 15 วิ) แตะอีกครั้งเพื่อดูเต็มจอ |
+| ลบข้อความตัวเอง | กด × ท้ายรายการ (ลบทั้งสองฝั่ง รูปถูกลบจากเซิร์ฟเวอร์ด้วย) |
+| อ่านแล้ว | ใต้ข้อความล่าสุดของเรา: "บันทึกแล้ว" → "✓ ตรวจแล้ว" เมื่ออีกฝ่ายเห็น |
+| สถานะอีกฝ่าย | หัวหน้า: "ผู้ร่วมบันทึก: กำลังใช้งาน / ล่าสุด x นาทีก่อน" |
+
+### ปิดฉุกเฉิน / ล็อก
+- กด **‹ แดชบอร์ด**, กด **Esc**, หรือ **ดับเบิลคลิกแถบหัว** → ล็อกและกลับหน้าคำนวณแคลอรี่ทันที
+- ไม่ได้แตะหน้าจอ 5 นาที → ล็อกเอง
+- สลับแอป/แท็บ → เนื้อหาเบลอทันที, ถ้าออกไปเกิน 3 นาที → ล็อก
+- ล็อกแล้วต้องใส่ PIN ใหม่ (สถานะปลดล็อกเก็บฝั่งเซิร์ฟเวอร์ กด back กลับมาก็เข้าไม่ได้)
+
+### ความปลอดภัย
+- PIN เก็บเป็น hash (PBKDF2) ไม่มีตัวเลขจริงในโค้ด
+- ใส่ PIN ผิด 5 ครั้ง → ล็อก IP นั้น 15 นาที, ผิดรวม 20 ครั้ง/ชม. → ล็อกทั้งระบบ 1 ชม.
+- ข้อความเก็บใน `notes.db` รูปเก็บใน `private_uploads/` — ทั้งคู่อยู่ใน `.gitignore` ไม่ถูก commit
+- รูปเปิดได้เฉพาะตอนปลดล็อกอยู่, ทุกหน้าส่ง `Cache-Control: no-store` และ `noindex`
+- ⚠️ เมื่อเปิดใช้ผ่านอินเทอร์เน็ต **ต้องใช้ HTTPS** เสมอ
+
+### ตั้งค่า (environment variables)
+| ตัวแปร | ความหมาย |
+|---|---|
+| `CHAT_PIN` | เปลี่ยน PIN (ถ้าไม่ตั้งจะใช้ PIN เริ่มต้น) |
+| `SECRET_KEY` | คีย์เซ็นคุกกี้ (ไม่ตั้ง = สุ่มเก็บในไฟล์ `.secret_key`) |
+| `CHAT_IDLE_MIN` | ล็อกอัตโนมัติเมื่อไม่ใช้งานกี่นาที (ค่าเริ่มต้น 5) |
+| `HTTPS=1` | ตั้งเมื่อรันหลัง HTTPS ให้คุกกี้ส่งเฉพาะ HTTPS |
+
+### 🔔 แจ้งเตือน (ปลอมตัว)
+เมื่ออีกฝ่ายส่งข้อความหรือรูป มือถือ/คอมของเราจะเด้งแจ้งเตือนว่า
+**"CalKal — ถึงเวลาบันทึกกิจกรรมแล้ว ⌚"** แม้ปิดแอปอยู่ก็ตาม (ไม่มีเนื้อหาแชทในแจ้งเตือนเลย)
+
+- เปิด/ปิด: ในหน้าบันทึก กดปุ่ม 🔕 / 🔔 ข้างปุ่ม "‹ แดชบอร์ด" (ตั้งแยกแต่ละเครื่อง)
+- แตะแจ้งเตือน → เปิดหน้าแคลอรี่ (ต้องใส่ PIN ใหม่ตามปกติ)
+- ส่งรัว ๆ จะแจ้งเตือนอย่างมาก 1 ครั้งต่อ 8 วินาที และแจ้งเตือนใหม่จะแทนที่อันเก่า
+- เปลี่ยนข้อความได้ด้วย `PUSH_TITLE`, `PUSH_BODY`
+- **iPhone (iOS 16.4+):** ต้องเปิดเว็บใน Safari → ปุ่มแชร์ → **เพิ่มไปยังหน้าจอโฮม** → เปิดจากไอคอน CalKal แล้วค่อยกด 🔔
+- **Android / คอม (Chrome, Edge):** กด 🔔 ได้เลย (หรือ "ติดตั้งแอป" ก่อนก็ได้)
+
+### ⚡ ความเร็ว
+- ใช้ CSS ที่ build ไว้แล้ว (`static/app.css` ~18KB) แทน Tailwind CDN — เปิดหน้าเร็วขึ้นมาก
+- Service worker แคชไฟล์ static, และเมื่อมีแจ้งเตือนเข้า หน้าแชทที่เปิดอยู่จะซิงก์ทันที
+- ติดตั้งเป็นแอปบนหน้าจอโฮม (PWA) เปิดแบบเต็มจอเหมือนแอปทั่วไป
+
+### 🚀 เอาขึ้นออนไลน์ (ใช้งานจริง 2 เครื่อง)
+ต้องมี **HTTPS** และ **ดิสก์ถาวร** (เก็บ `notes.db`, รูป, คีย์) — ตั้ง `DATA_DIR` ให้ชี้ไป volume
+
+**⭐ แนะนำ: Cloudflare Pages (ฟรี, ไม่หลับ, ไม่ต้องมีเครื่อง, deploy จาก GitHub อัตโนมัติ)**
+โค้ดอยู่ในโฟลเดอร์ `cloudflare/` (JavaScript + ฐานข้อมูล D1) ฟีเจอร์เหมือนเวอร์ชัน Python ทุกอย่าง
+PIN **ไม่ได้อยู่ในโค้ด** — ตั้งเป็น secret ใน Cloudflare
+
+1. สมัคร https://dash.cloudflare.com/sign-up (ฟรี)
+2. **สร้างฐานข้อมูล:** เมนู *Storage & Databases → D1 SQL Database → Create* → ตั้งชื่อ `calkal` → Create
+   (ตารางจะถูกสร้างอัตโนมัติตอนใช้งานครั้งแรก)
+3. **สร้างเว็บ:** เมนู *Workers & Pages → Create → แท็บ Pages → Connect to Git* → อนุญาต GitHub → เลือก repo `CalKal`
+   - Production branch: `claude/private-chat-app-pin-y28k42` (หรือ branch ที่ merge แล้ว)
+   - Framework preset: `None`
+   - Build command: *(เว้นว่าง)*
+   - Build output directory: `public`
+   - Root directory (Advanced): `cloudflare`
+   - กด **Save and Deploy**
+4. **ผูกฐานข้อมูล:** เข้าโปรเจกต์ → *Settings → Bindings → Add → D1 database*
+   Variable name: `DB` → เลือก `calkal` → Save
+5. **ตั้ง PIN:** *Settings → Variables and Secrets → Add* → Type: **Secret**
+   Name: `CHAT_PIN` Value: PIN 6 หลักที่ต้องการ → Save
+   (ไม่บังคับ: `PUSH_CONTACT` = `mailto:อีเมลคุณ`, `PUSH_TITLE`, `PUSH_BODY`)
+6. **Deploy ใหม่ให้ค่าข้างบนมีผล:** แท็บ *Deployments* → deployment ล่าสุด → **⋯ → Retry deployment**
+7. เปิด `https://<ชื่อโปรเจกต์>.pages.dev` ส่งให้แฟน → ติดตั้งลงหน้าจอโฮม → ใส่ PIN → กด 🔔
+
+- **ถ้า Cloudflare สร้างเป็น Worker** (หน้า build มี Deploy command `npx wrangler deploy`): ใช้ได้เลย
+  repo มี `wrangler.jsonc` แล้ว ฐานข้อมูล D1 ชื่อ `calkal-db` ถูกสร้างและผูกให้อัตโนมัติ — เหลือแค่ตั้ง secret `CHAT_PIN`
+  ที่ *Settings → Variables and Secrets* แล้ว deploy ใหม่ (ลิงก์จะเป็น `https://calkal.<บัญชี>.workers.dev`)
+- อัปเดตโค้ด: push ขึ้น GitHub แล้ว Cloudflare deploy ให้เอง
+- โควตาฟรีที่เกี่ยว: Functions 100,000 ครั้ง/วัน (2 คนแชททั้งวันใช้ราว 20,000–30,000), D1 5GB, รูปละไม่เกิน 1.5MB (ระบบย่อรูปให้อัตโนมัติ)
+- ชั้นป้องกันเพิ่ม (ไม่บังคับ): *Zero Trust → Access → Applications → Self-hosted* ใส่โดเมน `.pages.dev`
+  แล้วตั้ง policy ให้เข้าได้เฉพาะอีเมลคุณกับแฟน (ล็อกอินด้วยรหัส OTP ทางอีเมล) — Cloudflare อาจขอข้อมูลบัตรตอนเปิดแผน Zero Trust ฟรี
+
+**ทางเลือกฟรี — Oracle Cloud Always Free + DuckDNS (ฟรีถาวร, ไม่หลับ, ไม่ต้องเปิดคอม)**
+1. สมัคร https://www.oracle.com/cloud/free/ (ต้องผูกบัตรเพื่อยืนยันตัวตน แต่ใช้ทรัพยากร Always Free จะไม่ถูกเก็บเงิน)
+2. Compute → Instances → **Create instance** → Image: **Ubuntu 22.04/24.04** → Shape: ที่มีป้าย *Always Free-eligible*
+   (VM.Standard.E2.1.Micro หรือ VM.Standard.A1.Flex) → ดาวน์โหลด SSH key → Create → จด **Public IP**
+3. เปิดพอร์ต: หน้า instance → Subnet → Security List → **Add Ingress Rules**
+   Source `0.0.0.0/0`, TCP, Destination port `80` และอีกกฎ `443`
+4. https://www.duckdns.org → ล็อกอิน → สร้างชื่อ เช่น `mycalkal` → ใส่ Public IP → update ip
+   ได้โดเมน `mycalkal.duckdns.org`
+5. SSH เข้า VM (`ssh -i key.pem ubuntu@<Public IP>` หรือปุ่ม Cloud Shell) แล้วรัน:
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/deksoft/CalKal/claude/private-chat-app-pin-y28k42/deploy/setup-vm.sh
+   sudo bash setup-vm.sh mycalkal.duckdns.org
+   ```
+   (ถ้า repo เป็น private: `git clone` ด้วย token เอง แล้วรัน `sudo REPO=<url มี token> bash setup-vm.sh ...`)
+6. เปิด `https://mycalkal.duckdns.org` ได้เลย — อัปเดตโค้ดภายหลังก็รันคำสั่งข้อ 5 ซ้ำ
+   เปลี่ยน PIN: `sudo nano /var/lib/calkal/env` แล้ว `sudo systemctl restart calkal`
+
+**ทางเลือก A — Railway (ง่ายสุด, ไม่หลับ, ~5 USD/เดือน)**
+1. https://railway.app → New Project → **Deploy from GitHub repo** → เลือก repo นี้ (branch ที่มีโค้ดนี้)
+2. Railway จะใช้ `Dockerfile` อัตโนมัติ
+3. แท็บ service → **Volumes** → Add Volume → Mount path: `/data`
+4. แท็บ **Variables** ใส่ `SECRET_KEY` (ข้อความสุ่มยาว ๆ), `CHAT_PIN` (ถ้าอยากเปลี่ยน PIN), `PUSH_CONTACT=mailto:อีเมลคุณ`
+5. แท็บ **Settings → Networking → Generate Domain** → ได้ลิงก์ `https://xxxx.up.railway.app` ส่งให้แฟน
+
+**ทางเลือก B — คอมที่บ้าน + Cloudflare Tunnel (ฟรี, คอมต้องเปิดตลอด)**
+```bash
+pip install -r requirements.txt
+HTTPS=1 DATA_DIR=./data gunicorn -w 1 --threads 16 -b 127.0.0.1:5001 app:app
+cloudflared tunnel --url http://127.0.0.1:5001
+```
+
+> ใช้ worker เดียว (`-w 1`) เพราะตัวนับใส่ PIN ผิดและตัวกันแจ้งเตือนรัวเก็บในหน่วยความจำ
+> ไม่แนะนำโฮสต์ฟรีที่ "หลับ" เมื่อไม่มีคนใช้ (เปิดช้า 30–60 วิ) หรือไม่มีดิสก์ถาวร (ข้อมูลหาย)
+
+### 🛠 แก้หน้าตาแล้ว build CSS ใหม่
+```bash
+npx tailwindcss@3.4.17 -i static/src.css -o static/app.css --minify
+```
