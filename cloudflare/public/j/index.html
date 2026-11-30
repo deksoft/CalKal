@@ -375,7 +375,7 @@ function poll(now){
     if(gotOther && S.loaded && document.hidden){ S.unread++; document.title='('+S.unread+') บันทึกโภชนาการ'; }
     S.loaded=true;
   }).catch(function(){ $('syncSt').textContent='ออฟไลน์'; })
-    .finally(function(){ busy=false; clearTimeout(timer); timer=setTimeout(poll, document.hidden?15000:3000); });
+    .finally(function(){ busy=false; clearTimeout(timer); timer=setTimeout(poll, document.hidden?30000:4000); });
 }
 function fmtAgo(s){ if(s<3600) return Math.max(1,Math.round(s/60))+' นาทีก่อน';
   if(s<86400) return Math.round(s/3600)+' ชม.ก่อน'; return Math.round(s/86400)+' วันก่อน'; }

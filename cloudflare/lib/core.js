@@ -58,7 +58,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS msg (id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT NOT NULL,
      kind TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', img TEXT, created REAL NOT NULL,
      deleted INTEGER NOT NULL DEFAULT 0, deleted_at REAL)`,
-  `CREATE INDEX IF NOT EXISTS msg_del ON msg (deleted, deleted_at)`,
+  `DROP INDEX IF EXISTS msg_del`,
+  `CREATE INDEX IF NOT EXISTS msg_delat ON msg (deleted_at)`,
   `CREATE TABLE IF NOT EXISTS img (id TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, created REAL NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS dev (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', created REAL NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS sess (tok TEXT PRIMARY KEY, dev TEXT NOT NULL, last REAL NOT NULL)`,
@@ -72,14 +73,20 @@ const SCHEMA = [
      at REAL NOT NULL, PRIMARY KEY (msg_id, name))`,
   `CREATE INDEX IF NOT EXISTS react_at ON react (at)`,
 ];
+const SCHEMA_VERSION = "4";
 export async function ensureSchema(db) {
   if (schemaReady) return;
+  try {
+    const v = await db.prepare("SELECT v FROM kv WHERE k='schema'").first();
+    if (v && v.v === SCHEMA_VERSION) { schemaReady = true; return; }
+  } catch (_) { /* ตาราง kv ยังไม่มี */ }
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   // คอลัมน์ที่เพิ่มภายหลัง (ฐานข้อมูลเดิมยังไม่มี)
   const cols = (await db.prepare("SELECT name FROM pragma_table_info('msg')").all()).results.map((r) => r.name);
   if (!cols.includes("reply_to")) {
     try { await db.prepare("ALTER TABLE msg ADD COLUMN reply_to INTEGER").run(); } catch (_) { /* มีแล้ว */ }
   }
+  await db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('schema', ?)").bind(SCHEMA_VERSION).run();
   schemaReady = true;
 }
 
@@ -198,8 +205,8 @@ async function notifyOthers(env, sender, origin) {
   const unread = {};
   for (const name of new Set(subs.map((s) => s.sender))) {
     const r = await db.prepare(
-      `SELECT COUNT(*) AS c FROM msg WHERE deleted=0 AND sender<>?
-       AND id > COALESCE((SELECT last_read FROM peer WHERE name=?), 0)`).bind(name, name).first();
+      `SELECT COUNT(*) AS c FROM msg WHERE id > COALESCE((SELECT last_read FROM peer WHERE name=?), 0)
+       AND +deleted=0 AND sender<>?`).bind(name, name).first();
     unread[name] = (r && r.c) || 0;
   }
   subs.forEach((s) => { s.badge = unread[s.sender] || 0; });
@@ -260,7 +267,37 @@ async function validReply(db, v) {
 }
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 
+// นับจำนวนแถวที่ D1 อ่าน (เปิดด้วยตัวแปร DEBUG_ROWS=1) -> ส่งกลับใน header X-Rows-Read
+function countingDb(db, tally) {
+  const wrapStmt = (st) => new Proxy(st, {
+    get(t, k) {
+      const v = t[k];
+      if (k === "bind") return (...a) => wrapStmt(t.bind(...a));
+      if (["first", "all", "run", "raw"].includes(k)) {
+        return async (...a) => {
+          if (k === "first") { const r = await t.all(); tally.n += (r.meta && r.meta.rows_read) || 0; const row = r.results[0] ?? null; return a[0] ? (row ? row[a[0]] : null) : row; }
+          const r = await t[k](...a); tally.n += (r && r.meta && r.meta.rows_read) || 0; return r;
+        };
+      }
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+  return new Proxy(db, {
+    get(t, k) {
+      if (k === "prepare") return (sql) => wrapStmt(t.prepare(sql));
+      if (k === "batch") return async (sts) => { const rs = await t.batch(sts.map((x) => x)); rs.forEach((r) => { tally.n += (r.meta && r.meta.rows_read) || 0; }); return rs; };
+      const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+}
+
 export async function handleApi(ctx) {
+  if (ctx.env.DEBUG_ROWS === "1" && ctx.env.DB && !ctx.env.__counted) {
+    const tally = { n: 0 };
+    const env = Object.assign({}, ctx.env, { DB: countingDb(ctx.env.DB, tally), __counted: true });
+    const res = await handleApi(Object.assign({}, ctx, { env }));
+    const r = new Response(res.body, res); r.headers.set("X-Rows-Read", String(tally.n)); return r;
+  }
   const { request: req, env } = ctx;
   const db = env.DB;
   if (!db) return json({ ok: false, err: "ยังไม่ได้ผูกฐานข้อมูล D1 (ชื่อตัวแปร DB)" }, 500);
@@ -351,12 +388,12 @@ export async function handleApi(ctx) {
     const rows = after <= 0
       ? (await db.prepare(`SELECT * FROM (SELECT m.id, m.sender, m.kind, m.body, m.img, m.created, m.reply_to,
                   r.sender AS r_sender, r.kind AS r_kind, r.body AS r_body, r.deleted AS r_del
-           FROM msg m LEFT JOIN msg r ON r.id = m.reply_to WHERE m.deleted=0 ORDER BY m.id DESC LIMIT 300) ORDER BY id`).all()).results
+           FROM msg m LEFT JOIN msg r ON r.id = m.reply_to WHERE +m.deleted=0 ORDER BY m.id DESC LIMIT 300) ORDER BY id`).all()).results
       : (await db.prepare(`SELECT m.id, m.sender, m.kind, m.body, m.img, m.created, m.reply_to,
                   r.sender AS r_sender, r.kind AS r_kind, r.body AS r_body, r.deleted AS r_del
-           FROM msg m LEFT JOIN msg r ON r.id = m.reply_to WHERE m.deleted=0 AND m.id>? ORDER BY m.id LIMIT 500`).bind(after).all()).results;
+           FROM msg m LEFT JOIN msg r ON r.id = m.reply_to WHERE m.id>? AND +m.deleted=0 ORDER BY m.id LIMIT 500`).bind(after).all()).results;
     const del = since
-      ? (await db.prepare("SELECT id FROM msg WHERE deleted=1 AND deleted_at>?").bind(since).all()).results.map((r) => r.id)
+      ? (await db.prepare("SELECT id FROM msg WHERE deleted_at > ?").bind(since).all()).results.map((r) => r.id)
       : [];
     const peer = await db.prepare("SELECT MAX(last_read) AS r, MAX(last_seen) AS s FROM peer WHERE name<>?").bind(me).first();
     // reaction: โหลดครั้งแรกส่งทั้งหมดของรายการที่แสดง, ครั้งต่อไปส่งเฉพาะที่เปลี่ยน (emoji "" = เอาออก)
