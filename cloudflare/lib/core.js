@@ -308,9 +308,26 @@ export async function handleApi(ctx) {
   if (path === "me" && POST) {
     const name = String((await body(req)).name || "").trim().slice(0, 20);
     if (!name) return json({ ok: false }, 400);
+    const old = a.name;
     await db.prepare("UPDATE dev SET name=? WHERE id=?").bind(name, a.dev).run();
     await db.prepare("UPDATE push_sub SET sender=? WHERE dev=?").bind(name, a.dev).run();
-    return json({ ok: true, me: name });
+    let moved = 0;
+    if (old && old !== name) {
+      // ถ้าไม่มีเครื่องอื่นใช้ชื่อเดิมแล้ว ย้ายบันทึกเก่าของชื่อเดิมมาเป็นชื่อใหม่ (เช่น รวม P กับ B เป็นคนเดียวกัน)
+      const still = await db.prepare("SELECT COUNT(*) AS c FROM dev WHERE name=?").bind(old).first();
+      if (!still || !still.c) {
+        const r = await db.prepare("UPDATE msg SET sender=? WHERE sender=?").bind(name, old).run();
+        moved = (r.meta && r.meta.changes) || 0;
+        await db.batch([
+          db.prepare("UPDATE OR IGNORE react SET name=? WHERE name=?").bind(name, old),
+          db.prepare("DELETE FROM react WHERE name=?").bind(old),
+          db.prepare("INSERT OR IGNORE INTO peer (name, last_read, last_seen) SELECT ?, last_read, last_seen FROM peer WHERE name=?").bind(name, old),
+          db.prepare("UPDATE peer SET last_read=MAX(last_read, (SELECT last_read FROM peer WHERE name=?)) WHERE name=?").bind(old, name),
+          db.prepare("DELETE FROM peer WHERE name=?").bind(old),
+        ]);
+      }
+    }
+    return json({ ok: true, me: name, moved });
   }
 
   if (path === "msgs" && !POST) {

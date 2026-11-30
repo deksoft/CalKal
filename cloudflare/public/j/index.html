@@ -47,6 +47,7 @@
       </p>
     </div>
     <div class="shrink-0 flex items-center gap-1.5">
+      <button id="meBtn" class="px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-sm" title="ชื่อผู้บันทึกของเครื่องนี้" aria-label="ชื่อผู้บันทึก">👤</button>
       <button id="bellBtn" class="px-2.5 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-sm" title="แจ้งเตือน" aria-label="แจ้งเตือน">🔕</button>
       <button id="panicBtn" class="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-sm font-medium">‹ แดชบอร์ด</button>
     </div>
@@ -92,9 +93,13 @@
 <div id="nameModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4">
   <form id="nameForm" class="w-full max-w-xs bg-white rounded-2xl shadow-xl p-5 space-y-3">
     <p class="font-semibold">ตั้งชื่อผู้บันทึก</p>
-    <p class="text-xs text-slate-500">ใช้แสดงในรายการบันทึก (จำไว้ในเครื่องนี้)</p>
+    <p class="text-xs text-slate-500">ชื่อของเครื่องนี้ ถ้าคุณใช้หลายเครื่อง ให้ตั้งชื่อเดียวกันทุกเครื่อง ระบบจะนับเป็นคนเดียวกันและไม่แจ้งเตือนตัวเอง</p>
+    <p id="nameCur" class="text-xs text-slate-400 hidden"></p>
     <input id="nameIn" maxlength="20" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-500" placeholder="เช่น A">
-    <button class="w-full py-2 rounded-xl bg-emerald-600 text-white text-sm font-medium">บันทึก</button>
+    <div class="flex gap-2">
+      <button type="button" id="nameCancel" class="hidden flex-1 py-2 rounded-xl border border-slate-200 text-sm">ยกเลิก</button>
+      <button class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-sm font-medium">บันทึก</button>
+    </div>
   </form>
 </div>
 
@@ -155,10 +160,18 @@ function show(el){ el.classList.remove('hidden'); el.classList.add('flex'); }
 function hide(el){ el.classList.add('hidden'); el.classList.remove('flex'); }
 
 /* ---------- ชื่อผู้บันทึก ---------- */
-function askName(){ asked=true; show($('nameModal')); setTimeout(function(){ $('nameIn').focus(); },50); }
+function askName(){
+  asked=true; $('nameIn').value=ME||'';
+  $('nameCur').textContent = ME ? 'ชื่อปัจจุบัน: '+ME : '';
+  $('nameCur').classList.toggle('hidden', !ME); $('nameCancel').classList.toggle('hidden', !ME);
+  show($('nameModal')); setTimeout(function(){ $('nameIn').focus(); $('nameIn').select(); },50);
+}
+$('meBtn').onclick=askName;
+$('nameCancel').onclick=function(){ hide($('nameModal')); };
 $('nameForm').onsubmit=function(e){
   e.preventDefault(); var n=$('nameIn').value.trim(); if(!n) return;
-  postJSON('/api/me',{name:n}).then(function(d){ if(d.ok){ ME=d.me; hide($('nameModal')); list.innerHTML=''; S.last=0; S.lastDay=''; poll(true);} });
+  postJSON('/api/me',{name:n}).then(function(d){ if(d.ok){ ME=d.me; hide($('nameModal')); list.innerHTML=''; S.last=0; S.lastDay=''; S.since=0; S.lastMine=0; S.rx={}; poll(true);
+    if(d.moved) toast('ย้ายบันทึกเก่า '+d.moved+' รายการมาเป็นชื่อ '+d.me+' แล้ว'); } });
 };
 
 /* ---------- แสดงรายการ ---------- */
