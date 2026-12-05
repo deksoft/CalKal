@@ -1,4 +1,4 @@
-const CACHE = 'ck-static-v1';
+const CACHE = 'ck-static-v3';
 const ASSETS = ['/static/app.css', '/static/icon-192.png', '/static/badge-96.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -15,14 +15,13 @@ self.addEventListener('fetch', e => {
     const cp = res.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return res;
   })));
 });
-const APPLE = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && !/Chrome|Android/.test(navigator.userAgent);
+// เซิร์ฟเวอร์ไม่ส่งแจ้งเตือนมาเครื่องที่เปิดหน้าบันทึกอยู่ จึงแสดงทุกครั้งที่ได้รับ (iPhone บังคับ)
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (_) {}
   e.waitUntil((async () => {
     const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     cs.forEach(c => c.postMessage({ t: 'ping' }));
-    const watching = cs.some(c => c.visibilityState === 'visible' && new URL(c.url).pathname.startsWith('/j'));
-    if (watching && !APPLE) return;
+    if (d.badge && self.navigator.setAppBadge) { try { await self.navigator.setAppBadge(d.badge); } catch (_) {} }
     await self.registration.showNotification(d.title || 'CalKal', {
       body: d.body || 'ถึงเวลาบันทึกกิจกรรมแล้ว', icon: '/static/icon-192.png', badge: '/static/badge-96.png',
       tag: 'ck-remind', renotify: true

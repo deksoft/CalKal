@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<title>ง่วง</title>
+<ellipse cx="120" cy="214" rx="74" ry="10" fill="#000" opacity=".08"/>
+
+<path d="M120 50 C180 50 210 98 208 146 C206 194 170 212 120 212 C70 212 34 194 32 146 C30 98 60 50 120 50 Z" fill="#F2EEFF" stroke="#4A3B33" stroke-width="6" stroke-linejoin="round"/>
+<path d="M78 82 Q94 66 116 64" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".9"/>
+<ellipse cx="72" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="0.85"/><ellipse cx="168" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="0.85"/>
+<path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M83 124 Q92 133 101 124"/><path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M139 124 Q148 133 157 124"/>
+<ellipse cx="120" cy="157" rx="7" ry="9" fill="#B5404F" stroke="#4A3B33" stroke-width="4"/>
+<text x="176" y="78" font-size="30" font-weight="800" fill="#8C7BD6" stroke="#4A3B33" stroke-width="1.5" font-family="sans-serif">Z</text><text x="200" y="54" font-size="22" font-weight="800" fill="#8C7BD6" stroke="#4A3B33" stroke-width="1.2" font-family="sans-serif">z</text><text x="216" y="36" font-size="16" font-weight="800" fill="#8C7BD6" stroke="#4A3B33" stroke-width="1" font-family="sans-serif">z</text>
+<rect x="56" y="196" width="128" height="36" rx="18" fill="#7B6CC2"/><text x="120" y="221" text-anchor="middle" font-size="21" font-weight="700" fill="#fff" font-family="'Noto Sans Thai','Sukhumvit Set','Thonburi','Leelawadee UI',sans-serif">ง่วง</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<title>งอน</title>
+<ellipse cx="120" cy="214" rx="74" ry="10" fill="#000" opacity=".08"/>
+
+<path d="M120 50 C180 50 210 98 208 146 C206 194 170 212 120 212 C70 212 34 194 32 146 C30 98 60 50 120 50 Z" fill="#FFE9E3" stroke="#4A3B33" stroke-width="6" stroke-linejoin="round"/>
+<path d="M78 82 Q94 66 116 64" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".9"/>
+<ellipse cx="72" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="1"/><ellipse cx="168" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="1"/>
+<circle cx="92" cy="126" r="8" fill="#4A3B33"/><circle cx="95" cy="123" r="2.6" fill="#fff"/><circle cx="148" cy="126" r="8" fill="#4A3B33"/><circle cx="151" cy="123" r="2.6" fill="#fff"/><path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M80 106 L100 114"/><path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M160 106 L140 114"/>
+<path stroke="#4A3B33" stroke-width="5" stroke-linecap="round" fill="none" d="M112 158 Q120 152 128 158"/>
+<path d="M184 50 q9 -11 18 0 q9 -11 18 0" stroke="#4A3B33" stroke-width="4" fill="#fff" stroke-linecap="round"/><path d="M40 60 l10 10 m0 -10 l-10 10" stroke="#FF5C7A" stroke-width="5" stroke-linecap="round"/>
+<rect x="56" y="196" width="128" height="36" rx="18" fill="#D8574A"/><text x="120" y="221" text-anchor="middle" font-size="21" font-weight="700" fill="#fff" font-family="'Noto Sans Thai','Sukhumvit Set','Thonburi','Leelawadee UI',sans-serif">งอน</text>
+</svg>

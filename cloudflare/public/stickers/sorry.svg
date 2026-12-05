@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<title>ขอโทษนะ</title>
+<ellipse cx="120" cy="214" rx="74" ry="10" fill="#000" opacity=".08"/>
+
+<path d="M120 50 C180 50 210 98 208 146 C206 194 170 212 120 212 C70 212 34 194 32 146 C30 98 60 50 120 50 Z" fill="#FFF6EC" stroke="#4A3B33" stroke-width="6" stroke-linejoin="round"/>
+<path d="M78 82 Q94 66 116 64" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".9"/>
+<ellipse cx="72" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="0.85"/><ellipse cx="168" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="0.85"/>
+<circle cx="92" cy="126" r="11" fill="#4A3B33"/><circle cx="96" cy="122" r="4" fill="#fff"/><circle cx="89" cy="130" r="2" fill="#fff"/><circle cx="148" cy="126" r="11" fill="#4A3B33"/><circle cx="152" cy="122" r="4" fill="#fff"/><circle cx="145" cy="130" r="2" fill="#fff"/><path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M82 110 L100 104"/><path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M158 110 L140 104"/>
+<path stroke="#4A3B33" stroke-width="5" stroke-linecap="round" fill="none" d="M112 158 Q120 152 128 158"/>
+<path fill="#79C6FF" stroke="#4A3B33" stroke-width="3" d="M186 66 Q176 86 184 94 Q192 98 196 88 Q198 78 186 66 Z"/><ellipse cx="60" cy="176" rx="13" ry="18" transform="rotate(-30 60 176)" fill="#FFF6EC" stroke="#4A3B33" stroke-width="5"/><ellipse cx="180" cy="176" rx="13" ry="18" transform="rotate(30 180 176)" fill="#FFF6EC" stroke="#4A3B33" stroke-width="5"/>
+<rect x="56" y="196" width="128" height="36" rx="18" fill="#4A3B33"/><text x="120" y="221" text-anchor="middle" font-size="21" font-weight="700" fill="#fff" font-family="'Noto Sans Thai','Sukhumvit Set','Thonburi','Leelawadee UI',sans-serif">ขอโทษนะ</text>
+</svg>

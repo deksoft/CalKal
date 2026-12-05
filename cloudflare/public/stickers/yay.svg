@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<title>เย้!</title>
+<ellipse cx="120" cy="214" rx="74" ry="10" fill="#000" opacity=".08"/>
+<ellipse cx="46" cy="92" rx="13" ry="18" transform="rotate(-35 46 92)" fill="#FFF6EC" stroke="#4A3B33" stroke-width="5"/><ellipse cx="194" cy="92" rx="13" ry="18" transform="rotate(35 194 92)" fill="#FFF6EC" stroke="#4A3B33" stroke-width="5"/>
+<path d="M120 50 C180 50 210 98 208 146 C206 194 170 212 120 212 C70 212 34 194 32 146 C30 98 60 50 120 50 Z" fill="#FFF8D9" stroke="#4A3B33" stroke-width="6" stroke-linejoin="round"/>
+<path d="M78 82 Q94 66 116 64" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".9"/>
+<ellipse cx="72" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="0.85"/><ellipse cx="168" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="0.85"/>
+<path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M83 130 Q92 118 101 130"/><path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M139 130 Q148 118 157 130"/>
+<path fill="#B5404F" stroke="#4A3B33" stroke-width="4.5" stroke-linejoin="round" d="M98 146 Q120 146 142 146 Q140 182 120 182 Q100 182 98 146 Z"/><path fill="#FF8C99" d="M106 170 Q120 160 134 170 Q128 181 120 181 Q112 181 106 170 Z"/>
+<path transform="translate(30 46) scale(0.9)" fill="#FFD25E" stroke="#4A3B33" stroke-width="2.8" stroke-linejoin="round" d="M0 -14 L4 -4 L14 0 L4 4 L0 14 L-4 4 L-14 0 L-4 -4 Z"/><path transform="translate(210 40) scale(1.0)" fill="#FFD25E" stroke="#4A3B33" stroke-width="2.5" stroke-linejoin="round" d="M0 -14 L4 -4 L14 0 L4 4 L0 14 L-4 4 L-14 0 L-4 -4 Z"/><path transform="translate(222 120) scale(0.6)" fill="#FF9DB0" stroke="#4A3B33" stroke-width="4.2" stroke-linejoin="round" d="M0 -14 L4 -4 L14 0 L4 4 L0 14 L-4 4 L-14 0 L-4 -4 Z"/>
+<rect x="56" y="196" width="128" height="36" rx="18" fill="#E0A21B"/><text x="120" y="221" text-anchor="middle" font-size="21" font-weight="700" fill="#fff" font-family="'Noto Sans Thai','Sukhumvit Set','Thonburi','Leelawadee UI',sans-serif">เย้!</text>
+</svg>

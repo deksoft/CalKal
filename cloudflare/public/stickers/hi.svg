@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<title>สวัสดี</title>
+<ellipse cx="120" cy="214" rx="74" ry="10" fill="#000" opacity=".08"/>
+
+<path d="M120 50 C180 50 210 98 208 146 C206 194 170 212 120 212 C70 212 34 194 32 146 C30 98 60 50 120 50 Z" fill="#FFF6EC" stroke="#4A3B33" stroke-width="6" stroke-linejoin="round"/>
+<path d="M78 82 Q94 66 116 64" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".9"/>
+<ellipse cx="72" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="0.85"/><ellipse cx="168" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="0.85"/>
+<path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M83 130 Q92 118 101 130"/><path stroke="#4A3B33" stroke-width="6" stroke-linecap="round" fill="none" d="M139 130 Q148 118 157 130"/>
+<path fill="#B5404F" stroke="#4A3B33" stroke-width="4.5" stroke-linejoin="round" d="M104 148 Q120 148 136 148 Q134 172 120 172 Q106 172 104 148 Z"/><path fill="#FF8C99" d="M110 164 Q120 158 130 164 Q126 171 120 171 Q114 171 110 164 Z"/>
+<ellipse cx="206" cy="96" rx="13" ry="18" transform="rotate(25 206 96)" fill="#FFF6EC" stroke="#4A3B33" stroke-width="5"/><path d="M212 66 q8 -6 14 0 M214 54 q10 -8 18 0" stroke="#4A3B33" stroke-width="4" fill="none" stroke-linecap="round"/>
+<rect x="56" y="196" width="128" height="36" rx="18" fill="#4A3B33"/><text x="120" y="221" text-anchor="middle" font-size="21" font-weight="700" fill="#fff" font-family="'Noto Sans Thai','Sukhumvit Set','Thonburi','Leelawadee UI',sans-serif">สวัสดี</text>
+</svg>

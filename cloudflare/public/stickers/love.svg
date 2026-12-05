@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<title>รักนะ</title>
+<ellipse cx="120" cy="214" rx="74" ry="10" fill="#000" opacity=".08"/>
+<path transform="translate(196 44) scale(0.9)" fill="#FF5C7A" stroke="#4A3B33" stroke-width="3.3" d="M0 6 C-6 -4 -18 -2 -18 8 C-18 18 -6 24 0 32 C6 24 18 18 18 8 C18 -2 6 -4 0 6 Z"/><path transform="translate(42 64) scale(0.7)" fill="#FF5C7A" stroke="#4A3B33" stroke-width="4.3" d="M0 6 C-6 -4 -18 -2 -18 8 C-18 18 -6 24 0 32 C6 24 18 18 18 8 C18 -2 6 -4 0 6 Z"/><path transform="translate(214 112) scale(0.55)" fill="#FF5C7A" stroke="#4A3B33" stroke-width="5.5" d="M0 6 C-6 -4 -18 -2 -18 8 C-18 18 -6 24 0 32 C6 24 18 18 18 8 C18 -2 6 -4 0 6 Z"/>
+<path d="M120 50 C180 50 210 98 208 146 C206 194 170 212 120 212 C70 212 34 194 32 146 C30 98 60 50 120 50 Z" fill="#FFE6EC" stroke="#4A3B33" stroke-width="6" stroke-linejoin="round"/>
+<path d="M78 82 Q94 66 116 64" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none" opacity=".9"/>
+<ellipse cx="72" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="0.85"/><ellipse cx="168" cy="150" rx="13" ry="8" fill="#FFADB5" opacity="0.85"/>
+<path transform="translate(92 112) scale(0.62)" fill="#FF5C7A" stroke="#4A3B33" stroke-width="4.8" d="M0 6 C-6 -4 -18 -2 -18 8 C-18 18 -6 24 0 32 C6 24 18 18 18 8 C18 -2 6 -4 0 6 Z"/><path transform="translate(148 112) scale(0.62)" fill="#FF5C7A" stroke="#4A3B33" stroke-width="4.8" d="M0 6 C-6 -4 -18 -2 -18 8 C-18 18 -6 24 0 32 C6 24 18 18 18 8 C18 -2 6 -4 0 6 Z"/>
+<path stroke="#4A3B33" stroke-width="5" stroke-linecap="round" fill="none" d="M108 150 Q120 162 132 150"/>
+
+<rect x="56" y="196" width="128" height="36" rx="18" fill="#FF5C7A"/><text x="120" y="221" text-anchor="middle" font-size="21" font-weight="700" fill="#fff" font-family="'Noto Sans Thai','Sukhumvit Set','Thonburi','Leelawadee UI',sans-serif">รักนะ</text>
+</svg>
