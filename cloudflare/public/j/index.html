@@ -55,7 +55,7 @@
 </header>
 
 <main class="flex-1 overflow-y-auto" id="scroller">
-  <div class="max-w-3xl mx-auto px-3 sm:px-4 py-4">
+  <div class="max-w-3xl mx-auto px-3 sm:px-4 py-4" id="swipeWrap">
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm">
       <div class="px-4 py-2.5 border-b border-slate-100 flex text-[11px] font-semibold uppercase tracking-wide text-slate-400">
         <span class="w-12">เวลา</span><span class="w-16">ผู้บันทึก</span><span>รายละเอียด</span>
@@ -105,6 +105,15 @@
 
 <!-- ดูรูปใหญ่ -->
 <div id="rxPick" class="hidden" role="menu"></div>
+<div id="actSheet" class="fixed inset-0 z-50 hidden items-end justify-center bg-slate-900/30">
+  <div class="w-full max-w-md bg-white rounded-t-2xl p-4 space-y-3" style="padding-bottom:calc(1rem + env(safe-area-inset-bottom))">
+    <div class="text-xs text-slate-500 truncate" id="actPrev"></div>
+    <div class="flex justify-between" id="actEmoji"></div>
+    <button type="button" id="actReply" class="w-full py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium">↩ ตอบกลับ</button>
+    <button type="button" id="actDel" class="w-full py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-sm font-medium">ลบรายการนี้</button>
+    <button type="button" id="actCancel" class="w-full py-2 text-sm text-slate-500">ยกเลิก</button>
+  </div>
+</div>
 <div id="lb" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/90 p-4">
   <img id="lbImg" class="max-w-full max-h-full rounded-lg" alt="">
 </div>
@@ -192,7 +201,7 @@ function addMsg(m){
     S.lastDay=k;
     list.appendChild(el('div','px-4 py-1.5 bg-slate-50 text-[11px] font-medium text-slate-500',dayLabel(d)));
   }
-  var row=el('div','row flex items-start gap-0 px-4 py-2.5 text-sm'); row.id='m'+m.id;
+  var row=el('div','row flex items-start gap-0 px-4 py-2.5 text-sm'); row.id='m'+m.id; S.msgs[m.id]=m;
   row.appendChild(el('span','w-12 shrink-0 text-xs text-slate-400 pt-0.5',pad(d.getHours())+':'+pad(d.getMinutes())));
   var tag=el('span','w-16 shrink-0 pt-0.5');
   tag.appendChild(el('span','inline-block max-w-[3.6rem] truncate align-top px-1.5 py-0.5 rounded-md text-[11px] font-medium '+
@@ -315,6 +324,63 @@ function snippet(r){
   return (r.body||'').replace(/\s+/g,' ');
 }
 var replyTo=null;
+/* ---------- ปัดหน้าจอ: ขวา = กลับหน้าแคลอรี่, ซ้ายบนข้อความ = เมนู emoji/ตอบกลับ ---------- */
+S.msgs={};
+var act=$('actSheet'), actFor=null, wrap=$('swipeWrap');
+REACTIONS.forEach(function(e){
+  var b=el('button',null,e); b.type='button'; b.setAttribute('aria-label',e);
+  b.style.cssText='font-size:28px;width:52px;height:52px;border-radius:50%';
+  b.onclick=function(){ var id=actFor.id; hide(act); react(id,e); };
+  $('actEmoji').appendChild(b);
+});
+function openActions(id){
+  var m=S.msgs[id]; if(!m) return;
+  actFor=m;
+  $('actPrev').textContent=m.sender+': '+snippet(m);
+  var mine=(S.rx[id]||{})[ME];
+  [].forEach.call($('actEmoji').children,function(b){ b.style.background = b.textContent===mine ? '#ecfdf5' : '#f8fafc'; });
+  $('actDel').classList.toggle('hidden', !m.mine);
+  show(act);
+}
+$('actReply').onclick=function(){ hide(act); if(actFor) setReply(actFor); };
+$('actDel').onclick=function(){ var m=actFor; hide(act);
+  if(m && confirm('ลบรายการนี้?')) postJSON('/api/del/'+m.id,{}).then(function(){ removeMsg(m.id); }); };
+$('actCancel').onclick=function(){ hide(act); };
+act.addEventListener('click',function(e){ if(e.target===act) hide(act); });
+function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
+var sw=null;
+function swReset(s){
+  if(s && s.row){ s.row.style.transition='transform .2s'; s.row.style.transform=''; setTimeout(function(){ s.row.style.transition=''; },220); }
+  wrap.style.transition='transform .2s, opacity .2s'; wrap.style.transform=''; wrap.style.opacity='';
+  setTimeout(function(){ wrap.style.transition=''; },220);
+}
+scroller.addEventListener('touchstart',function(e){
+  if(e.touches.length!==1 || e.target.closest('textarea,input,#rxPick')) { sw=null; return; }
+  var t=e.touches[0]; sw={x:t.clientX, y:t.clientY, dx:0, dy:0, dir:null, row:e.target.closest('.row')};
+},{passive:true});
+scroller.addEventListener('touchmove',function(e){
+  if(!sw) return;
+  var t=e.touches[0]; sw.dx=t.clientX-sw.x; sw.dy=t.clientY-sw.y;
+  if(!sw.dir){
+    if(Math.abs(sw.dx)>12 && Math.abs(sw.dx)>Math.abs(sw.dy)*1.5) sw.dir='h';
+    else if(Math.abs(sw.dy)>10) sw.dir='v';
+  }
+  if(sw.dir!=='h') return;
+  e.preventDefault();
+  if(sw.dx<0 && sw.row) sw.row.style.transform='translateX('+Math.max(sw.dx,-90)+'px)';
+  else if(sw.dx>0){ wrap.style.transform='translateX('+Math.min(sw.dx*0.6,120)+'px)'; wrap.style.opacity=String(Math.max(0.4,1-sw.dx/400)); }
+},{passive:false});
+scroller.addEventListener('touchend',function(){
+  if(!sw) return; var s=sw; sw=null; swReset(s);
+  if(s.dir!=='h') return;
+  if(s.dx>90) panic();
+  else if(s.dx<-60 && s.row) openActions(+s.row.id.slice(1));
+});
+scroller.addEventListener('touchcancel',function(){ var s=sw; sw=null; swReset(s); });
+if(window.matchMedia('(hover:none)').matches && !ls('ck-swipe-hint')){
+  setTimeout(function(){ toast('ปัดขวา = กลับหน้าแคลอรี่ · ปัดข้อความไปซ้าย = รีแอคชัน/ตอบกลับ'); },1500);
+  ls('ck-swipe-hint','1');
+}
 function setReply(m){
   replyTo=m.id;
   $('replyWho').textContent='ตอบกลับ '+m.sender;

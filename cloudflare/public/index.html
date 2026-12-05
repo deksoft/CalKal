@@ -71,6 +71,15 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .fld:focus{border-color:var(--accent)}
 .btn{border:0;border-radius:10px;padding:8px 14px;background:var(--accent);color:var(--accent-ink);font-weight:600}
 .btn.ghost{background:var(--sunk);color:var(--ink);border:1px solid var(--line)}
+.add .full{grid-column:1/-1}
+.chk{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted)}
+.mymenu{border-top:1px solid var(--line)}
+.mymenu summary{cursor:pointer;padding:12px 18px;font-size:.9rem;font-weight:600;color:var(--accent);list-style:none}
+.mymenu summary::-webkit-details-marker{display:none}
+.mymenu .addmy{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:8px;padding:0 18px 12px}
+.mylist{list-style:none;margin:0;padding:0 0 8px}
+.mylist li{display:flex;justify-content:space-between;gap:10px;padding:7px 18px;font-size:.88rem}
+.mylist em{font-style:normal;color:var(--muted)}
 .food{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .food li{display:flex;justify-content:space-between;gap:10px;padding:10px 18px;border-bottom:1px solid var(--line);font-size:.92rem}
 .food li:last-child{border-bottom:0}
@@ -135,7 +144,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .lb img{max-width:100%;max-height:100%;border-radius:8px}
 .name-card{width:100%;max-width:300px;background:var(--surface);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .name-card p{margin:0}
-@media (max-width:420px){.summary{grid-template-columns:1fr;justify-items:center}.add{grid-template-columns:minmax(0,1fr) 80px}.add .btn{grid-column:span 2}}
+@media (max-width:420px){.summary{grid-template-columns:1fr;justify-items:center}.add{grid-template-columns:minmax(0,1fr) 80px}.add .btn{grid-column:span 2}.mymenu .addmy{grid-template-columns:minmax(0,1fr) 80px}.mymenu .addmy .btn{grid-column:span 2}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -169,8 +178,19 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
         <select class="fld" id="foodSel" aria-label="อาหาร"></select>
         <input class="fld num" id="foodKcal" type="number" inputmode="numeric" aria-label="kcal" placeholder="kcal">
         <button class="btn">เพิ่ม</button>
+        <input class="fld full" id="foodName" maxlength="40" placeholder="ชื่ออาหาร / กิจกรรม เช่น ข้าวผัดปู" hidden>
+        <label class="chk full" id="saveMyWrap" hidden><input type="checkbox" id="saveMy" checked> บันทึกไว้ใน "เมนูของฉัน" ครั้งหน้าเลือกได้เลย</label>
       </form>
       <ul class="food" id="foodList"></ul>
+      <details class="mymenu" id="myMenu">
+        <summary>⭐ เมนูของฉัน (<span id="myCount">0</span>) · เพิ่ม/ลบ</summary>
+        <form class="addmy" id="myForm">
+          <input class="fld" id="myName" maxlength="40" placeholder="ชื่อเมนู" required>
+          <input class="fld num" id="myKcal" type="number" inputmode="numeric" placeholder="kcal" required>
+          <button class="btn">บันทึก</button>
+        </form>
+        <ul class="mylist" id="myList"></ul>
+      </details>
     </section>
   </div>
   <button class="fab" id="calcBtn" title="เครื่องคิดเลข" aria-label="เครื่องคิดเลข">
@@ -215,10 +235,53 @@ var GOAL=1800;
 var FOODS=[['ข้าวสวย 1 ทัพพี',80],['ข้าวผัดกะเพราไก่ไข่ดาว',630],['ข้าวมันไก่',600],['ก๋วยเตี๋ยวน้ำใส',350],['ส้มตำไทย',120],
   ['ไก่ย่าง 1 ไม้',165],['ผัดผักรวม',150],['ไข่ต้ม 1 ฟอง',75],['กล้วยหอม 1 ผล',110],['นมจืด 200 มล.',130],
   ['กาแฟเย็น',250],['ชาไทยเย็น',300],['วิ่ง 30 นาที (นาฬิกา)',-300],['เดิน 8,000 ก้าว (นาฬิกา)',-250],['อื่น ๆ (กรอกเอง)',0]];
+FOODS=FOODS.filter(function(f){return f[0].indexOf('อื่น ๆ')!==0;});
 var sel=$('foodSel');
-FOODS.forEach(function(f,i){var o=document.createElement('option');o.value=i;o.textContent=f[0];sel.appendChild(o);});
-sel.onchange=function(){var f=FOODS[sel.value];$('foodKcal').value=f[1]||'';};
-sel.onchange();
+function loadMy(){try{var a=JSON.parse(ls('ck-myfoods')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+var myFoods=loadMy();
+function saveMy(){ls('ck-myfoods',JSON.stringify(myFoods));}
+function kcalTxt(k){return (k>0?'':'')+fmt(k)+' kcal';}
+function buildSel(keep){
+  var prev=keep||sel.value; sel.textContent='';
+  function opt(parent,val,text){var o=document.createElement('option');o.value=val;o.textContent=text;parent.appendChild(o);}
+  opt(sel,'new','✏️ พิมพ์ชื่อเอง…');
+  if(myFoods.length){var g1=document.createElement('optgroup');g1.label='⭐ เมนูของฉัน';
+    myFoods.forEach(function(f,i){opt(g1,'m'+i,f.n+' · '+kcalTxt(f.k));});sel.appendChild(g1);}
+  var g2=document.createElement('optgroup');g2.label='เมนูทั่วไป';
+  FOODS.forEach(function(f,i){opt(g2,'f'+i,f[0]);});sel.appendChild(g2);
+  sel.value=[].some.call(sel.options,function(o){return o.value===prev;})?prev:(myFoods.length?'m0':'f0');
+  onSel();
+}
+function pick(){var v=sel.value;if(v==='new')return null;if(v[0]==='m')return myFoods[+v.slice(1)];var f=FOODS[+v.slice(1)];return {n:f[0],k:f[1]};}
+function onSel(){
+  var isNew=sel.value==='new', f=pick();
+  $('foodName').hidden=!isNew; $('saveMyWrap').hidden=!isNew;
+  $('foodKcal').value=f?f.k:'';
+  if(isNew) setTimeout(function(){$('foodName').focus();},30);
+}
+sel.onchange=onSel;
+function renderMy(){
+  var ul=$('myList');ul.textContent='';$('myCount').textContent=myFoods.length;
+  myFoods.forEach(function(f,i){
+    var li=document.createElement('li');var a=document.createElement('span');a.textContent=f.n;
+    var r=document.createElement('span');r.style.whiteSpace='nowrap';
+    var em=document.createElement('em');em.className='num';em.textContent=kcalTxt(f.k);
+    var x=document.createElement('button');x.className='x';x.type='button';x.textContent='×';x.setAttribute('aria-label','ลบเมนู '+f.n);
+    x.onclick=function(){myFoods.splice(i,1);saveMy();renderMy();buildSel();};
+    r.appendChild(em);r.appendChild(x);li.appendChild(a);li.appendChild(r);ul.appendChild(li);
+  });
+  if(!myFoods.length){var e=document.createElement('li');e.style.color='var(--muted)';e.textContent='ยังไม่มีเมนูของฉัน เพิ่มชื่อและ kcal ด้านบน';ul.appendChild(e);}
+}
+function addMy(n,k){
+  n=String(n||'').trim().slice(0,40); if(!n||isNaN(k)) return false;
+  var i=myFoods.findIndex(function(f){return f.n===n;});
+  if(i>=0) myFoods[i].k=k; else myFoods.push({n:n,k:k});
+  saveMy(); renderMy(); return true;
+}
+$('myForm').onsubmit=function(e){
+  e.preventDefault(); var n=$('myName').value, k=parseFloat($('myKcal').value);
+  if(addMy(n,k)){ $('myName').value=''; $('myKcal').value=''; buildSel('m'+myFoods.findIndex(function(f){return f.n===n.trim();})); }
+};
 var today=dayStr(new Date()), FKEY='ck-food-'+today;
 $('todayLbl').textContent=thDate(new Date());
 $('goalLbl').textContent='เป้าหมาย '+fmt(GOAL)+' kcal';
@@ -248,11 +311,18 @@ function renderFood(){
   arc.setAttribute('stroke',left<0?'var(--danger)':'var(--accent)');
 }
 $('foodForm').onsubmit=function(e){
-  e.preventDefault();var f=FOODS[sel.value];var k=parseFloat($('foodKcal').value);
-  if(isNaN(k))return;
+  e.preventDefault();var k=parseFloat($('foodKcal').value);
+  if(isNaN(k)){$('foodKcal').focus();return;}
+  var name;
+  if(sel.value==='new'){
+    name=$('foodName').value.trim(); if(!name){$('foodName').focus();return;}
+    if($('saveMy').checked){ addMy(name,k); buildSel('m'+myFoods.findIndex(function(f){return f.n===name.slice(0,40);})); }
+    $('foodName').value='';
+  } else name=pick().n;
   food=food.filter(function(x){return x.n.indexOf('ตัวอย่าง:')!==0;});
-  food.push({n:f[0],k:k});saveFood();renderFood();
+  food.push({n:name,k:k});saveFood();renderFood();
 };
+renderMy();buildSel();
 renderFood();
 
 /* ================= calculator (secret entry) ================= */
