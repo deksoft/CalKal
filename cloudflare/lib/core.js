@@ -214,13 +214,32 @@ async function notifyOthers(env, sender, origin) {
 }
 
 // ส่งแจ้งเตือนไปยังรายการ subscription; คืน status code ของแต่ละเครื่อง (0 = ส่งไม่ได้)
-async function sendPush(env, subs, test, origin) {
+// แจ้งอีกฝ่ายเมื่อมีคนใส่ PIN เข้าหน้าบันทึก (ไม่เกิน 1 ครั้งต่อ 10 นาทีต่อคน, ข้ามเครื่องที่เปิดหน้าบันทึกอยู่)
+const ENTER_GAP = 10 * 60;
+async function notifyEnter(env, name, origin) {
+  if (!name || env.PUSH_ENTER === "0") return;
+  const db = env.DB;
+  const t = now();
+  const last = await db.prepare("SELECT v FROM kv WHERE k=?").bind("enter:" + name).first();
+  if (last && t - Number(last.v) < ENTER_GAP) return;
+  await db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)").bind("enter:" + name, String(t)).run();
+  const subs = (await db.prepare(
+    `SELECT p.endpoint, p.sub, p.sender FROM push_sub p LEFT JOIN active a ON a.dev = p.dev
+     WHERE p.sender <> ? AND (a.at IS NULL OR a.at < ?)`).bind(name, t - 25).all()).results;
+  await sendPush(env, subs, false, origin, {
+    body: env.PUSH_ENTER_BODY || "ผู้ร่วมบันทึกเริ่มอัปเดตแผนอาหารแล้ว 🥗",
+    tag: "ck-enter",
+  });
+}
+
+async function sendPush(env, subs, test, origin, opts = {}) {
   const db = env.DB;
   if (!subs.length) return [];
   const vapid = await vapidKeys(db);
   const payload = (s) => JSON.stringify({
     title: env.PUSH_TITLE || "CalKal",
-    body: env.PUSH_BODY || "ถึงเวลาบันทึกกิจกรรมแล้ว ⌚",
+    body: opts.body || env.PUSH_BODY || "ถึงเวลาบันทึกกิจกรรมแล้ว ⌚",
+    tag: opts.tag || "ck-remind",
     test, badge: s.badge || 0,
   });
   let contact = String(env.PUSH_CONTACT || "").trim();
@@ -325,6 +344,8 @@ export async function handleApi(ctx) {
     const tok = rid(24);
     await db.prepare("DELETE FROM sess WHERE last < ?").bind(now() - IDLE_SECONDS).run();
     await db.prepare("INSERT INTO sess (tok, dev, last) VALUES (?, ?, ?)").bind(tok, dev, now()).run();
+    const who = await db.prepare("SELECT name FROM dev WHERE id=?").bind(dev).first();
+    if (who && who.name && ctx.waitUntil) ctx.waitUntil(notifyEnter(env, who.name, url.origin).catch(() => {}));
     const h = new Headers({ "content-type": "application/json", "cache-control": "no-store" });
     h.append("set-cookie", cookie("ck_dev", dev, 400 * 86400));
     h.append("set-cookie", cookie("ck_s", tok, 86400));

@@ -1,4 +1,4 @@
-const CACHE = 'ck-static-v3';
+const CACHE = 'ck-static-v4';
 const ASSETS = ['/static/app.css', '/static/icon-192.png', '/static/badge-96.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -24,7 +24,7 @@ self.addEventListener('push', e => {
     if (d.badge && self.navigator.setAppBadge) { try { await self.navigator.setAppBadge(d.badge); } catch (_) {} }
     await self.registration.showNotification(d.title || 'CalKal', {
       body: d.body || 'ถึงเวลาบันทึกกิจกรรมแล้ว', icon: '/static/icon-192.png', badge: '/static/badge-96.png',
-      tag: 'ck-remind', renotify: true
+      tag: d.tag || 'ck-remind', renotify: true
     });
   })());
 });
